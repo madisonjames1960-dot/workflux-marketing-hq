@@ -30,6 +30,25 @@ All endpoints are under `/api`. Interactive docs: `/api/docs` (not in production
 | GET | `/api/workspaces` | member | Workspaces of current organisation |
 | POST | `/api/workspaces` | `workspaces.manage` + CSRF | Agencies: add a client workspace |
 
+## Team
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/members` | member | Team list |
+| PATCH | `/api/members/{id}` | `members.manage` + CSRF | Change role and/or status (active/disabled) |
+| DELETE | `/api/members/{id}` | `members.manage` + CSRF (or yourself, to leave) | Remove member |
+| POST | `/api/invitations` | `members.manage` + CSRF | Invite by email + role; returns the link token once |
+| GET | `/api/invitations` | `members.manage` | Open invitations (with `expired` flag) |
+| DELETE | `/api/invitations/{id}` | `members.manage` + CSRF | Cancel an invitation |
+| POST | `/api/invitations/preview` | — (rate limited) | Show org, email and role for a link |
+| POST | `/api/invitations/accept` | session + CSRF | Signed-in user joins (email must match) |
+| POST | `/api/invitations/accept-new` | — (rate limited) | New person creates account with the invited email and joins |
+
+Rules: nobody changes their own role or status; only owners grant, change or remove owners;
+every organisation keeps at least one active owner; links expire after 7 days, work once,
+and only for the invited email; re-inviting replaces the old link; only a hash of each link
+is stored. Until email sending is added, the inviter shares the link themselves.
+
 ## Every request in an organisation
 
 1. Session valid → 2. CSRF (unsafe methods) → 3. active membership in an active organisation

@@ -21,7 +21,8 @@ Each customer organisation's data is separated inside PostgreSQL itself, not onl
 | --- | --- | --- |
 | organizations | current org, or orgs the user is an active member of | current org only |
 | workspaces | current org | current org |
-| memberships | current org, or the user's own memberships | current org |
+| memberships | current org; the user's own memberships elsewhere **only when no org is selected** (org picker) | current org |
+| invitations | current org | current org |
 | roles, role_permissions | system roles (shared) + current org | current org only; system roles cannot change |
 | audit_events | current org | insert only; no update or delete (plus a trigger as a second lock) |
 | users, permissions | global (not tenant data) | — |

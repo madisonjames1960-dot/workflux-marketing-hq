@@ -10,9 +10,11 @@ from app.modules.organizations.models import (
     RolePermission,
     Workspace,
 )
+from app.modules.team.models import Invitation
 
 __all__ = [
     "AuditEvent",
+    "Invitation",
     "Membership",
     "Organization",
     "Permission",

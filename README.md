@@ -9,7 +9,7 @@ This is an **independent product**. It shares no code, database, credentials or 
 | Phase | State |
 | --- | --- |
 | 0 — Inspection and architecture | Approved |
-| 1 — SaaS foundation | In progress (steps 1–3 done: backend skeleton, tenancy + RLS, sign-up/login) |
+| 1 — SaaS foundation | In progress (steps 1–4 done: backend skeleton, tenancy + RLS, sign-up/login, team + roles) |
 
 ## Repository layout
 
