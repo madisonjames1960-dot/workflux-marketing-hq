@@ -18,12 +18,13 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: wmhq_app
-          POSTGRES_PASSWORD: ci_only_password
-          POSTGRES_DB: wmhq_test
+          # Admin user only for setup. The app connects as wmhq_app (not a superuser),
+          # because superusers skip Row-Level Security.
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_admin_password
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U wmhq_app"
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql+psycopg://wmhq_app:ci_only_password@localhost:5432/wmhq_test
@@ -37,6 +38,13 @@ jobs:
           cache: pip
           cache-dependency-path: apps/api/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
+      - name: Create non-superuser app role and test database
+        env:
+          PGPASSWORD: ci_admin_password
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
+            -c "CREATE ROLE wmhq_app LOGIN PASSWORD 'ci_only_password' NOSUPERUSER NOBYPASSRLS" \
+            -c "CREATE DATABASE wmhq_test OWNER wmhq_app"
       - name: Lint
         run: |
           ruff check .
