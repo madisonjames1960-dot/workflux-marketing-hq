@@ -18,17 +18,22 @@ from sqlalchemy.orm import Session
 
 ORG_KEY = "tenant_org_id"
 USER_KEY = "tenant_user_id"
+ADMIN_KEY = "platform_admin"
 
 _SET_SQL = text(
     "SELECT set_config('app.current_org_id', :org, true), "
-    "set_config('app.current_user_id', :usr, true)"
+    "set_config('app.current_user_id', :usr, true), "
+    "set_config('app.platform_admin', :adm, true)"
 )
 
 
 def _apply(session: Session, connection) -> None:
     org = session.info.get(ORG_KEY)
     usr = session.info.get(USER_KEY)
-    connection.execute(_SET_SQL, {"org": str(org) if org else "", "usr": str(usr) if usr else ""})
+    adm = "on" if session.info.get(ADMIN_KEY) else ""
+    connection.execute(
+        _SET_SQL, {"org": str(org) if org else "", "usr": str(usr) if usr else "", "adm": adm}
+    )
 
 
 def set_tenant_context(
@@ -43,6 +48,21 @@ def set_tenant_context(
         session.flush()
     session.info[ORG_KEY] = org_id
     session.info[USER_KEY] = user_id
+    session.info[ADMIN_KEY] = False  # tenant work never carries platform-admin rights
+    _apply(session, session.connection())
+
+
+def set_platform_admin_context(session: Session, user_id: uuid.UUID) -> None:
+    """Platform-admin mode: no organisation selected; account metadata of all customers
+    becomes readable (see migration 0005). Customer content stays hidden.
+
+    Only call after checking the user is a platform admin.
+    """
+    if session.new or session.dirty or session.deleted:
+        session.flush()
+    session.info[ORG_KEY] = None
+    session.info[USER_KEY] = user_id
+    session.info[ADMIN_KEY] = True
     _apply(session, session.connection())
 
 

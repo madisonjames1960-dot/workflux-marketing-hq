@@ -30,12 +30,17 @@ Each customer organisation's data is separated inside PostgreSQL itself, not onl
 Extra guard: a membership can only use a system role or a role of its own organisation
 (trigger `app_check_role_in_same_org`), because foreign keys ignore RLS.
 
+## Platform admins and support access
+
+Platform-admin mode can read account details of every customer but no content. Content
+needs a customer-approved, time-limited, read-only support grant. See `platform-admin.md`.
+
 ## Requirements for every deployment
 
 - The app must connect as a normal database user: **not** a superuser and **without**
   `BYPASSRLS` (superusers skip RLS). A test checks this.
 - Every new tenant table must enable and force RLS in its migration, with a policy, and
-  have isolation tests.
+  have isolation tests. Content tables must **not** get a platform-admin policy.
 
 ## Tests
 

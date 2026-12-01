@@ -10,6 +10,7 @@ from app.core.config import get_settings
 from app.modules.health.router import router as health_router
 from app.modules.identity.router import router as auth_router
 from app.modules.organizations.router import router as org_router
+from app.modules.platform.router import admin_router, customer_router
 from app.modules.team.router import router as team_router
 
 
@@ -35,6 +36,8 @@ def create_app() -> FastAPI:
     app.include_router(auth_router)
     app.include_router(org_router)
     app.include_router(team_router)
+    app.include_router(admin_router)
+    app.include_router(customer_router)
     return app
 
 

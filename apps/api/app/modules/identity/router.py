@@ -157,6 +157,7 @@ def switch_organization(
         # Same answer whether the org exists or not.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Organisation not found")
     auth.session.current_organization_id = body.organization_id
+    auth.session.support_grant_id = None  # leaving support mode, if in it
     set_tenant_context(db, body.organization_id, auth.user.id)
     record_event(
         db,

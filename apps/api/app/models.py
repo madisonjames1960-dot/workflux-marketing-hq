@@ -10,6 +10,7 @@ from app.modules.organizations.models import (
     RolePermission,
     Workspace,
 )
+from app.modules.platform.models import PlatformAdmin, SupportAccessGrant
 from app.modules.team.models import Invitation
 
 __all__ = [
@@ -18,8 +19,10 @@ __all__ = [
     "Membership",
     "Organization",
     "Permission",
+    "PlatformAdmin",
     "Role",
     "RolePermission",
+    "SupportAccessGrant",
     "User",
     "UserSession",
     "Workspace",

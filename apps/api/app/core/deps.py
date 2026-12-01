@@ -12,6 +12,7 @@ import ipaddress
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.security import tokens_match
-from app.core.tenancy import set_tenant_context
+from app.core.tenancy import set_platform_admin_context, set_tenant_context
 from app.modules.identity.models import User, UserSession
 from app.modules.identity.service import load_session
 from app.modules.organizations.models import Membership, Organization, Role, RolePermission
@@ -40,9 +41,17 @@ class TenantContext:
     session: UserSession
     user: User
     organization: Organization
-    membership: Membership
+    membership: Membership | None  # None in support mode (platform admin, not a member)
     role_key: str
     permissions: frozenset[str]
+    is_support: bool = False
+
+
+@dataclass
+class AdminContext:
+    session: UserSession
+    user: User
+    admin_role: str
 
 
 def client_ip(request: Request) -> str | None:
@@ -73,9 +82,11 @@ def get_auth(request: Request, db: Session = Depends(get_db)) -> AuthContext:
 
 
 def get_tenant(
-    auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+    request: Request, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
 ) -> TenantContext:
     org_id: uuid.UUID | None = auth.session.current_organization_id
+    if auth.session.support_grant_id is not None:
+        return _support_tenant(request, auth, db)
     if org_id is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Choose an organisation first")
 
@@ -110,6 +121,77 @@ def get_tenant(
         role_key=role.key,
         permissions=permissions,
     )
+
+
+def _support_tenant(request: Request, auth: AuthContext, db: Session) -> TenantContext:
+    """Read-only view of a customer, allowed only by an approved, unexpired support grant."""
+    from app.modules.platform.models import PlatformAdmin, SupportAccessGrant
+
+    grant_id = auth.session.support_grant_id
+    org_id = auth.session.current_organization_id
+    still_admin = db.get(PlatformAdmin, auth.user.id) is not None
+    set_tenant_context(db, org_id, auth.user.id)
+    grant = db.get(SupportAccessGrant, grant_id) if org_id else None
+    valid = (
+        still_admin
+        and grant is not None
+        and grant.organization_id == org_id
+        and grant.requested_by_user_id == auth.user.id
+        and grant.status == "approved"
+        and grant.expires_at is not None
+        and grant.expires_at > datetime.now(UTC)
+    )
+    if not valid:
+        auth.session.support_grant_id = None
+        auth.session.current_organization_id = None
+        set_tenant_context(db, None, auth.user.id)
+        db.commit()
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Support access has ended")
+    if request.method in UNSAFE_METHODS:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Support access is read-only")
+
+    organization = db.get(Organization, org_id)
+    # Every page viewed under support access is recorded in the customer's own audit log.
+    from app.modules.audit.service import record_event
+
+    record_event(
+        db,
+        action="support.viewed",
+        organization_id=org_id,
+        actor_user_id=auth.user.id,
+        target_type="support_grant",
+        target_id=str(grant_id),
+        details={"path": request.url.path},
+    )
+    db.commit()
+    return TenantContext(
+        session=auth.session,
+        user=auth.user,
+        organization=organization,
+        membership=None,
+        role_key="support",
+        permissions=frozenset(),
+        is_support=True,
+    )
+
+
+def get_platform_admin(
+    auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> AdminContext:
+    from app.modules.platform.models import PlatformAdmin
+
+    admin = db.get(PlatformAdmin, auth.user.id)
+    if admin is None:
+        # Same answer as a missing page: do not reveal that an admin area exists.
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    set_platform_admin_context(db, auth.user.id)
+    return AdminContext(session=auth.session, user=auth.user, admin_role=admin.role)
+
+
+def require_superadmin(admin: AdminContext = Depends(get_platform_admin)) -> AdminContext:
+    if admin.admin_role != "superadmin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only a superadmin can do this")
+    return admin
 
 
 def require_permission(code: str) -> Callable[[TenantContext], TenantContext]:
