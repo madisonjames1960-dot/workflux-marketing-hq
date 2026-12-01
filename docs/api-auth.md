@@ -49,6 +49,22 @@ Security: TOTP (RFC 6238, 6 digits, 30 s, ±30 s drift); secret encrypted with A
 each app code works once; 5 wrong codes per 15 minutes per account; turning MFA on or off
 signs out the user's other devices. **Platform admins cannot use the admin area without MFA.**
 
+## Email: verify address and reset password
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/auth/verify-email` | — (rate limited) | Confirm address with the emailed token |
+| POST | `/api/auth/resend-verification` | session + CSRF | New link (3 per hour); old links stop working |
+| POST | `/api/auth/forgot-password` | — (rate limited) | Always the same answer; email only if the account exists |
+| POST | `/api/auth/reset-password` | — (rate limited) | New password with the emailed token; signs out every session |
+
+Links: verify 24 hours, reset 1 hour, single use, newest link only, stored as SHA-256 hashes.
+Sign-up sends the verification email. Owners/admins must confirm their email before inviting.
+Invitations are emailed (the link is also shown once to copy). Security alerts are emailed
+when the password is reset or two-step login is turned on/off. Emails are sent after the
+response; failures are recorded in `email_log` (no bodies or links) and never break the
+user's action.
+
 ## Team
 
 | Method | Path | Auth | Purpose |
@@ -66,7 +82,7 @@ signs out the user's other devices. **Platform admins cannot use the admin area 
 Rules: nobody changes their own role or status; only owners grant, change or remove owners;
 every organisation keeps at least one active owner; links expire after 7 days, work once,
 and only for the invited email; re-inviting replaces the old link; only a hash of each link
-is stored. Until email sending is added, the inviter shares the link themselves.
+is stored. The link is emailed and also shown once to the inviter.
 
 ## Every request in an organisation
 
@@ -75,6 +91,5 @@ is stored. Until email sending is added, the inviter shares the link themselves.
 
 ## Not yet built (planned)
 
-- Email verification and password reset (needs email sending — Resend).
 - Optional two-step login (MFA, authenticator app).
 - Trusted proxy setting for real client IPs behind Render/Vercel.

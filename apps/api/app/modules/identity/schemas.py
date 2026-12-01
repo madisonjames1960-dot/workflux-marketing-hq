@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     id: uuid.UUID
     email: str
     full_name: str
+    email_verified: bool = False
 
 
 class OrganizationSummary(BaseModel):
@@ -77,3 +78,22 @@ class RecoveryCodesOut(BaseModel):
 class MfaStatus(BaseModel):
     enabled: bool
     recovery_codes_left: int
+
+
+class EmailTokenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=20, max_length=200)
+
+
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=320)
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=1, max_length=200)

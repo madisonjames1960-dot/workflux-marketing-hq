@@ -13,6 +13,11 @@ Each environment (development, staging, production) has its own values. Real val
 | `SECRET_KEY` | Yes | (random) | Min 16 chars in development, min 32 in staging/production |
 | `DATA_ENCRYPTION_KEY` | Yes | (random) | 32 random bytes, base64. Encrypts secrets in the database (MFA now, integration tokens later). **Back it up**: if lost, those secrets cannot be read. Different per environment |
 | `CORS_ORIGINS` | No | `http://localhost:3000` | Comma-separated. `*` is refused in staging/production |
+| `APP_BASE_URL` | Yes (prod) | `https://app.workfluxhq.site` | Web app address used in email links. Must be https in staging/production |
+| `EMAIL_BACKEND` | Yes (prod) | `resend` | `resend` (real email), `console` (log only, default), `file` (local/E2E), `memory` (tests). Staging/production must use `resend` |
+| `RESEND_API_KEY` | Yes (prod) | `re_...` | Secret. A key made **only** for Marketing HQ, with "Sending access". Set it in Render's environment settings, never in git or chat |
+| `EMAIL_FROM` | Yes (prod) | `Workflux Marketing HQ <no-reply@workfluxhq.site>` | Sender. Its domain must be verified in Resend |
+| `EMAIL_FILE_PATH` | No | `sent-emails.jsonl` | Only for `EMAIL_BACKEND=file` |
 | `REDIS_URL` | Yes | `redis://localhost:6379/0` | Rate limits now; job queues later |
 | `SESSION_COOKIE_NAME` | No | `wmhq_session` | |
 | `SESSION_IDLE_HOURS` | No | `168` | Sign out after this long with no activity (1–720) |

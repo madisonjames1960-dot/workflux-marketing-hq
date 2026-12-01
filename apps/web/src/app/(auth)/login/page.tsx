@@ -117,6 +117,11 @@ export default function LoginPage() {
         value={password}
         onChange={(e) => setPassword(e.target.value)}
       />
+      <div className="-mt-2 text-right">
+        <Link href="/forgot-password" className="text-sm font-medium text-brand-600 hover:underline">
+          Forgot password?
+        </Link>
+      </div>
       <Button type="submit" loading={busy} full>
         Sign in
       </Button>

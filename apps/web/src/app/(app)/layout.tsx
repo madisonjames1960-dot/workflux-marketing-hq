@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Logo } from "@/components/ui/Logo";
+import { ApiError } from "@/lib/api";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { api, type Session } from "@/lib/api";
 import { NAV, SETTINGS_NAV, type NavItem } from "@/lib/nav";
@@ -31,6 +32,39 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
     >
       {item.label}
     </Link>
+  );
+}
+
+function VerifyBanner({ email }: { email: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div role="status" className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:px-6">
+      <span>
+        Please confirm your email address. We sent a link to <strong>{email}</strong>.
+      </span>{" "}
+      {msg ? (
+        <span className="font-medium">{msg}</span>
+      ) : (
+        <button
+          disabled={busy}
+          className="font-semibold underline disabled:opacity-60"
+          onClick={async () => {
+            setBusy(true);
+            try {
+              const r = await api<{ detail: string }>("/api/auth/resend-verification", { method: "POST" });
+              setMsg(r.detail);
+            } catch (e) {
+              setMsg(e instanceof ApiError ? e.message : "Could not send the link");
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          Send a new link
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -146,6 +180,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             Sign out
           </button>
         </header>
+        {!session.user.email_verified && <VerifyBanner email={session.user.email} />}
         <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           {children}
         </main>

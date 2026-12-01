@@ -2,11 +2,13 @@
 
 import uuid
 from datetime import UTC, datetime
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.core import rate_limit
+from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.deps import (
     AuthContext,
@@ -16,6 +18,8 @@ from app.core.deps import (
     get_tenant,
     require_permission,
 )
+from app.modules.email import templates
+from app.modules.email.service import deliver, queue_email
 from app.modules.identity.router import _session_out, _set_cookie
 from app.modules.identity.schemas import SessionOut
 from app.modules.identity.service import create_session
@@ -131,6 +135,7 @@ def remove_member(
 @router.post("/invitations", response_model=InvitationCreated, status_code=status.HTTP_201_CREATED)
 def create_invitation(
     body: InvitationCreate,
+    background: BackgroundTasks,
     tenant: TenantContext = Depends(require_permission("members.manage")),
     db: Session = Depends(get_db),
 ) -> InvitationCreated:
@@ -139,8 +144,16 @@ def create_invitation(
     except service.TeamError as exc:
         raise _fail(db, exc) from exc
     db.refresh(inv)
+    link = f"{get_settings().app_base_url.rstrip('/')}/invite?token={quote(token)}"
+    email = queue_email(
+        db,
+        templates.invitation(
+            inv.email, tenant.user.full_name, tenant.organization.name, body.role, link
+        ),
+    )
     out = InvitationCreated(**_inv_out(inv, body.role).model_dump(), invite_token=token)
     db.commit()
+    background.add_task(deliver, [email])
     return out
 
 

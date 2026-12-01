@@ -15,7 +15,7 @@ export type OrganizationSummary = {
 };
 
 export type Session = {
-  user: { id: string; email: string; full_name: string };
+  user: { id: string; email: string; full_name: string; email_verified: boolean };
   organizations: OrganizationSummary[];
   current_organization_id: string | null;
   csrf_token: string;

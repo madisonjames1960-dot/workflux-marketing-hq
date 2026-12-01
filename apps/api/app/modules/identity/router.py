@@ -1,6 +1,6 @@
 """Sign-up, sign-in, sign-out and session endpoints."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,9 +10,12 @@ from app.core.database import get_db
 from app.core.deps import AuthContext, client_ip, get_auth, get_auth_mfa_pending
 from app.core.tenancy import set_tenant_context
 from app.modules.audit.service import record_event
-from app.modules.identity import mfa
+from app.modules.email.service import deliver
+from app.modules.identity import email_flows, mfa
 from app.modules.identity.models import UserSession
 from app.modules.identity.schemas import (
+    EmailTokenRequest,
+    ForgotPasswordRequest,
     LoginRequest,
     MfaCode,
     MfaDisable,
@@ -20,6 +23,7 @@ from app.modules.identity.schemas import (
     MfaStatus,
     RecoveryCodesOut,
     RegisterRequest,
+    ResetPasswordRequest,
     SessionOut,
     SwitchOrganizationRequest,
     UserOut,
@@ -89,7 +93,11 @@ def _limit(scope: str, value: str | None, limit: int, window: int) -> None:
 
 @router.post("/register", response_model=SessionOut, status_code=status.HTTP_201_CREATED)
 def register(
-    body: RegisterRequest, request: Request, response: Response, db: Session = Depends(get_db)
+    body: RegisterRequest,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
 ) -> SessionOut:
     ip = client_ip(request)
     _limit("register:ip", ip, get_settings().register_limit_per_ip_hour, 3600)
@@ -104,8 +112,10 @@ def register(
     session, token = create_session(
         db, user=user, organization_id=org.id, ip=ip, user_agent=request.headers.get("user-agent")
     )
+    email = email_flows.verification_email(db, user)
     out = _session_out(db, session, user)
     db.commit()
+    background.add_task(deliver, [email])
     _set_cookie(response, token)
     return out
 
@@ -228,7 +238,10 @@ def mfa_setup(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_d
 
 @router.post("/mfa/enable", response_model=RecoveryCodesOut)
 def mfa_enable(
-    body: MfaCode, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+    body: MfaCode,
+    background: BackgroundTasks,
+    auth: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
 ) -> RecoveryCodesOut:
     """Step 2: confirm with a code from the app. Signs out the user's other devices."""
     _limit_mfa(auth.user.id)
@@ -237,7 +250,9 @@ def mfa_enable(
     except mfa.MfaError as exc:
         raise _mfa_fail(db, exc) from exc
     rate_limit.reset("mfa:user", str(auth.user.id))
+    alert = email_flows.security_alert(db, auth.user, "two-step login was turned on")
     db.commit()
+    background.add_task(deliver, [alert])
     return RecoveryCodesOut(recovery_codes=codes)
 
 
@@ -266,7 +281,10 @@ def mfa_verify(
 
 @router.post("/mfa/disable", status_code=status.HTTP_204_NO_CONTENT)
 def mfa_disable(
-    body: MfaDisable, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+    body: MfaDisable,
+    background: BackgroundTasks,
+    auth: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
 ) -> Response:
     _limit_mfa(auth.user.id)
     try:
@@ -274,7 +292,9 @@ def mfa_disable(
     except mfa.MfaError as exc:
         raise _mfa_fail(db, exc) from exc
     rate_limit.reset("mfa:user", str(auth.user.id))
+    alert = email_flows.security_alert(db, auth.user, "two-step login was turned off")
     db.commit()
+    background.add_task(deliver, [alert])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -291,3 +311,79 @@ def mfa_new_recovery_codes(
     rate_limit.reset("mfa:user", str(auth.user.id))
     db.commit()
     return RecoveryCodesOut(recovery_codes=codes)
+
+
+# --- Email verification and password reset -------------------------------------------
+
+
+@router.post("/verify-email", response_model=UserOut)
+def verify_email(
+    body: EmailTokenRequest, request: Request, db: Session = Depends(get_db)
+) -> UserOut:
+    """Works without being signed in (the link may be opened on another device)."""
+    _limit("verify:ip", client_ip(request), 30, WINDOW_15_MIN)
+    try:
+        user = email_flows.confirm_email(db, body.token)
+    except email_flows.EmailFlowError as exc:
+        db.rollback()
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    out = UserOut.model_validate(user)
+    db.commit()
+    return out
+
+
+@router.post("/resend-verification", status_code=status.HTTP_202_ACCEPTED)
+def resend_verification(
+    background: BackgroundTasks,
+    auth: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
+) -> dict:
+    if auth.user.email_verified:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Your email address is already confirmed")
+    _limit("verify:resend", str(auth.user.id), 3, 3600)
+    email = email_flows.verification_email(db, auth.user)
+    db.commit()
+    background.add_task(deliver, [email])
+    return {"detail": f"We sent a new link to {auth.user.email}"}
+
+
+FORGOT_REPLY = {"detail": "If an account uses that email, we sent a link to reset the password."}
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+def forgot_password(
+    body: ForgotPasswordRequest,
+    request: Request,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> dict:
+    """Same answer, same speed, whether or not the account exists."""
+    _limit("forgot:ip", client_ip(request), 20, 3600)
+    _limit("forgot:email", body.email, 5, 3600)
+    email = email_flows.password_reset_email(db, body.email)
+    db.commit()
+    if email is not None:
+        background.add_task(deliver, [email])
+    return FORGOT_REPLY
+
+
+@router.post("/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(
+    body: ResetPasswordRequest,
+    request: Request,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
+) -> Response:
+    """Sets the new password and signs the account out everywhere. Then sign in again."""
+    _limit("reset:ip", client_ip(request), 20, WINDOW_15_MIN)
+    try:
+        user, alert = email_flows.reset_password(db, body.token, body.password)
+    except email_flows.EmailFlowError as exc:
+        db.rollback()
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    rate_limit.reset("login:email", user.email)
+    db.commit()
+    background.add_task(deliver, [alert])
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    resp.delete_cookie(get_settings().session_cookie_name, path="/")
+    return resp

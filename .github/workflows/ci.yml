@@ -39,8 +39,8 @@ jobs:
       SECRET_KEY: ci-only-secret-key-not-real
       DATA_ENCRYPTION_KEY: Y2ktb25seS1rZXktMzItYnl0ZXMtbG9uZy0hISEhISE=
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -92,15 +92,19 @@ jobs:
       DATA_ENCRYPTION_KEY: Y2ktb25seS1rZXktMzItYnl0ZXMtbG9uZy0hISEhISE=
       REDIS_URL: redis://localhost:6379/14
       API_ORIGIN: http://127.0.0.1:8801
+      EMAIL_BACKEND: file
+      EMAIL_FILE_PATH: /tmp/wmhq-e2e-emails.jsonl
+      E2E_EMAIL_FILE: /tmp/wmhq-e2e-emails.jsonl
+      APP_BASE_URL: http://127.0.0.1:3100
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -136,7 +140,7 @@ jobs:
           npx playwright test
       - name: Upload test traces on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: playwright-results
           path: apps/web/test-results

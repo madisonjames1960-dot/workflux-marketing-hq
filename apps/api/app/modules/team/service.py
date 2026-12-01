@@ -89,6 +89,8 @@ def create_invitation(
     db: Session, tenant: TenantContext, *, email: str, role_key: str
 ) -> tuple[Invitation, str]:
     email = email.strip().lower()
+    if not tenant.user.email_verified:
+        raise TeamForbidden("Confirm your own email address before inviting people")
     _check_can_assign(tenant.role_key, role_key)
     role = _system_role(db, role_key)
 

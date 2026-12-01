@@ -20,6 +20,8 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-real-use")
 # Fixed, test-only encryption key (32 bytes, base64). Never used outside tests.
 os.environ.setdefault("DATA_ENCRYPTION_KEY", "dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nLSEhISE=")
 # Redis database 15 is reserved for tests and wiped before each test.
+os.environ["EMAIL_BACKEND"] = "memory"
+os.environ["APP_BASE_URL"] = "http://testserver-web"
 os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
@@ -102,6 +104,38 @@ def api(db):
         clear_tenant_context(db)
         yield db
 
+    from app.modules.email import service as email_service
+
     app.dependency_overrides[get_db] = test_db
-    with TestClient(app, base_url="http://testserver") as c:
-        yield c
+    email_service.DELIVERY_SESSION_OVERRIDE = db
+    try:
+        with TestClient(app, base_url="http://testserver") as c:
+            yield c
+    finally:
+        email_service.DELIVERY_SESSION_OVERRIDE = None
+
+
+@pytest.fixture(autouse=True)
+def outbox():
+    """Emails 'sent' during a test (memory backend)."""
+    from app.modules.email.service import MEMORY_OUTBOX
+
+    MEMORY_OUTBOX.clear()
+    yield MEMORY_OUTBOX
+    MEMORY_OUTBOX.clear()
+
+
+def last_link(outbox, to: str, kind: str) -> str:
+    """The token from the newest email of this kind sent to this address."""
+    from urllib.parse import parse_qs, urlparse
+
+    for msg in reversed(outbox):
+        if msg.to.lower() == to.lower() and kind in msg.links:
+            return parse_qs(urlparse(msg.links[kind]).query)["token"][0]
+    raise AssertionError(f"No {kind} email to {to}")
+
+
+def confirm_email(api, outbox, to: str) -> None:
+    token = last_link(outbox, to, "verify")
+    r = api.post("/api/auth/verify-email", json={"token": token})
+    assert r.status_code == 200, r.text

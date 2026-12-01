@@ -35,6 +35,16 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000"
 
+    # Public address of the web app, used in links inside emails.
+    app_base_url: str = "http://localhost:3000"
+
+    # Email. "resend" sends real email; "memory" keeps it in memory (tests); "file" appends
+    # JSON lines to EMAIL_FILE_PATH (local development / end-to-end tests); "console" logs it.
+    email_backend: Literal["resend", "memory", "file", "console"] = "console"
+    email_from: str = "Workflux Marketing HQ <no-reply@example.com>"
+    resend_api_key: str = ""
+    email_file_path: str = "sent-emails.jsonl"
+
     # Redis (rate limits now; Celery queues later).
     redis_url: str = "redis://localhost:6379/0"
 
@@ -75,6 +85,15 @@ class Settings(BaseSettings):
                 raise ValueError("DEBUG must be false in staging/production")
             if "*" in self.cors_origin_list:
                 raise ValueError("CORS_ORIGINS cannot be '*' in staging/production")
+            if self.email_backend != "resend" or not self.resend_api_key.startswith("re_"):
+                raise ValueError(
+                    "Staging/production must send real email: EMAIL_BACKEND=resend "
+                    "and a RESEND_API_KEY (starts with re_)"
+                )
+            if not self.app_base_url.startswith("https://"):
+                raise ValueError("APP_BASE_URL must start with https:// in staging/production")
+            if "example.com" in self.email_from:
+                raise ValueError("Set EMAIL_FROM to your real sending address")
         return self
 
 

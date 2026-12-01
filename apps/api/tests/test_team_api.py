@@ -23,6 +23,11 @@ def register(api: TestClient, email: str, org: str = "Bright Agency", kind: str 
         },
     )
     assert r.status_code == 201, r.text
+    # Owners must confirm their email before inviting people.
+    from app.modules.email.service import MEMORY_OUTBOX
+    from tests.conftest import confirm_email
+
+    confirm_email(api, MEMORY_OUTBOX, email)
     return r.json()
 
 
@@ -346,3 +351,30 @@ def test_org_picker_still_lists_all_my_organisations(api, team):
     api.post("/api/organizations", json={"name": "Ada Studio", "kind": "agency"}, headers=h(ada))
     names = sorted(o["name"] for o in api.get("/api/auth/me").json()["organizations"])
     assert names == ["Ada Studio", "Bright Agency"]
+
+
+def test_unconfirmed_email_cannot_invite(api):
+    r = api.post(
+        "/api/auth/register",
+        json={
+            "email": "new@fresh.ng",
+            "password": PW,
+            "full_name": "New Owner",
+            "organization_name": "Fresh Co",
+        },
+    )
+    r = invite(api, r.json(), "someone@fresh.ng")
+    assert r.status_code == 403 and "Confirm your own email" in r.json()["detail"]
+
+
+def test_invitation_is_emailed_with_working_link(api, outbox):
+    boss = register(api, "boss@bright.ng")
+    r = invite(api, boss, "kemi@bright.ng", "admin")
+    mail = [m for m in outbox if m.template == "invitation"][-1]
+    assert mail.to == "kemi@bright.ng"
+    assert "Bright Agency" in mail.subject and "admin" in mail.text
+    assert mail.links["invite"].startswith("http://testserver-web/invite?token=")
+    from tests.conftest import last_link
+
+    assert last_link(outbox, "kemi@bright.ng", "invite") == r.json()["invite_token"]
+    assert join_as_new(api, last_link(outbox, "kemi@bright.ng", "invite")).status_code == 201

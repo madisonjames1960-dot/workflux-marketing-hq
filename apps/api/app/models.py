@@ -1,7 +1,8 @@
 """Imports every model so SQLAlchemy and Alembic see the full schema."""
 
 from app.modules.audit.models import AuditEvent
-from app.modules.identity.models import MfaRecoveryCode, User, UserMfa, UserSession
+from app.modules.email.models import EmailLog
+from app.modules.identity.models import EmailToken, MfaRecoveryCode, User, UserMfa, UserSession
 from app.modules.organizations.models import (
     Membership,
     Organization,
@@ -15,6 +16,8 @@ from app.modules.team.models import Invitation
 
 __all__ = [
     "AuditEvent",
+    "EmailLog",
+    "EmailToken",
     "Invitation",
     "Membership",
     "MfaRecoveryCode",

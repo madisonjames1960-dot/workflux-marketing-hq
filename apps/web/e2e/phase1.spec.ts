@@ -1,11 +1,26 @@
 import { expect, test } from "@playwright/test";
 
-import { email, errorBox, expectNoSidewaysScroll, PASSWORD, register, signIn, signOut, totp } from "./helpers";
+import {
+  confirmEmail,
+  email,
+  emailLink,
+  errorBox,
+  expectNoSidewaysScroll,
+  PASSWORD,
+  register,
+  signIn,
+  signOut,
+  totp,
+} from "./helpers";
 
 test("sign up, invite a colleague, they join, roles show correctly", async ({ page, browser, isMobile }) => {
   const owner = email("owner");
   await register(page, { name: "Ada Owner", email: owner, org: "Bright Agency", agency: true });
   await expect(page.getByRole("heading", { name: "Welcome, Ada" })).toBeVisible();
+  await expect(page.getByText("Please confirm your email address")).toBeVisible();
+  await confirmEmail(page, owner);
+  await page.goto("/overview");
+  await expect(page.getByText("Please confirm your email address")).toHaveCount(0);
   await expectNoSidewaysScroll(page);
 
   // Go to Team (on phones through the menu).
@@ -23,12 +38,13 @@ test("sign up, invite a colleague, they join, roles show correctly", async ({ pa
   await page.getByRole("button", { name: "Create invite" }).click();
   const link = await page.getByLabel("Invitation link").inputValue();
   expect(link).toContain("/invite?token=");
-  await expect(page.getByText(kemi)).toBeVisible(); // in "Open invitations"
+  await expect(page.getByText(`Invitation emailed to ${kemi}`)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Open invitations" })).toBeVisible();
 
   // Kemi opens the link in a separate browser and creates her account.
   const kemiContext = await browser.newContext();
   const kemiPage = await kemiContext.newPage();
-  await kemiPage.goto(link);
+  await kemiPage.goto(await emailLink(kemi, "invite")); // the link from the invitation email
   await expect(kemiPage.getByRole("heading", { name: "Join Bright Agency" })).toBeVisible();
   await kemiPage.getByLabel("Your full name").fill("Kemi Member");
   await kemiPage.getByLabel("Choose a password").fill(PASSWORD);
@@ -44,7 +60,9 @@ test("sign up, invite a colleague, they join, roles show correctly", async ({ pa
 });
 
 test("invitation link cannot be used twice", async ({ page, browser }) => {
-  await register(page, { name: "Bola Owner", email: email("bola"), org: "Bola Bakes" });
+  const bola = email("bola");
+  await register(page, { name: "Bola Owner", email: bola, org: "Bola Bakes" });
+  await confirmEmail(page, bola);
   await page.goto("/team");
   await page.getByLabel("Email").fill(email("guest"));
   await page.getByRole("button", { name: "Create invite" }).click();
@@ -109,4 +127,43 @@ test("signed-out visitors are sent to sign in", async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveURL(/\/login$/);
   }
+});
+
+test("unconfirmed owner is asked to confirm before inviting", async ({ page }) => {
+  await register(page, { name: "Uche New", email: email("uche"), org: "Uche Co" });
+  await page.goto("/team");
+  await expect(page.getByText("Confirm your own email address first")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create invite" })).toBeDisabled();
+});
+
+test("forgot password: email link sets a new password and old one stops working", async ({ page }) => {
+  const address = email("forgot");
+  await register(page, { name: "Funke Forgetful", email: address, org: "Funke Foods" });
+  await signOut(page);
+
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page.getByRole("heading", { name: "Reset your password" })).toBeVisible();
+  await page.getByLabel("Email").fill(address);
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText(/If an account uses that email/)).toBeVisible();
+
+  await page.goto(await emailLink(address, "reset"));
+  const newPassword = "Fresh-Start-Pass-77";
+  await page.getByLabel("New password").fill(newPassword);
+  await page.getByLabel("Type it again").fill(newPassword);
+  await page.getByRole("button", { name: "Save new password" }).click();
+  await expect(page.getByRole("heading", { name: "Password changed" })).toBeVisible();
+
+  await signIn(page, address); // old password
+  await expect(errorBox(page)).toHaveText("Email or password is incorrect");
+  await page.getByLabel("Password").fill(newPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/overview$/);
+});
+
+test("forgot password gives the same answer for unknown emails", async ({ page }) => {
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill(email("ghost"));
+  await page.getByRole("button", { name: "Send reset link" }).click();
+  await expect(page.getByText(/If an account uses that email/)).toBeVisible();
 });

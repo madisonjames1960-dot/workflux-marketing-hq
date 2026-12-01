@@ -1,0 +1,134 @@
+"""Email templates. Plain words, one clear button, a text version for every email.
+
+Every value that comes from a user (names, organisation names) is HTML-escaped, so nobody
+can put links or markup into someone else's email.
+"""
+
+from __future__ import annotations
+
+from html import escape
+
+from app.modules.email.service import EmailMessage
+
+BRAND = "Workflux Marketing HQ"
+
+
+def _layout(title: str, paragraphs: list[str], button: tuple[str, str] | None, footer: str) -> str:
+    body = "".join(
+        f'<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#0f172a">{p}</p>'
+        for p in paragraphs
+    )
+    btn = ""
+    if button:
+        label, url = button
+        btn = (
+            f'<p style="margin:24px 0"><a href="{escape(url, quote=True)}" '
+            'style="background:#4f46e5;color:#ffffff;text-decoration:none;padding:12px 20px;'
+            f'border-radius:8px;font-weight:600;display:inline-block">{escape(label)}</a></p>'
+            '<p style="margin:0 0 16px;font-size:13px;color:#475569">If the button does not work, '
+            "copy this link into your browser:<br>"
+            f'<span style="word-break:break-all">{escape(url)}</span></p>'
+        )
+    return (
+        '<!doctype html><html><body style="margin:0;background:#f8fafc;font-family:Segoe UI,'
+        'Roboto,Arial,sans-serif"><div style="max-width:560px;margin:0 auto;padding:32px 20px">'
+        '<p style="margin:0 0 24px;font-weight:700;font-size:16px">Work<span style="color:#4f46e5">'
+        f'flux</span> Marketing HQ</p><div style="background:#ffffff;border:1px solid #e2e8f0;'
+        'border-radius:12px;padding:24px">'
+        f'<h1 style="margin:0 0 16px;font-size:20px">{escape(title)}</h1>'
+        f'{body}{btn}</div><p style="margin:16px 0 0;font-size:12px;color:#64748b">{footer}</p>'
+        "</div></body></html>"
+    )
+
+
+def _text(title: str, lines: list[str], link: str | None) -> str:
+    out = [title, ""] + lines
+    if link:
+        out += ["", link]
+    out += ["", f"— {BRAND}"]
+    return "\n".join(out)
+
+
+def verify_email(to: str, name: str, link: str) -> EmailMessage:
+    title = "Confirm your email address"
+    html = _layout(
+        title,
+        [
+            f"Hi {escape(name)},",
+            "Please confirm this is your email address. The link works for 24 hours.",
+        ],
+        ("Confirm email", link),
+        "If you did not create a Workflux Marketing HQ account, you can ignore this email.",
+    )
+    text = _text(
+        title, [f"Hi {name},", "Please confirm your email address (link works for 24 hours):"], link
+    )
+    return EmailMessage(
+        to, f"{title} · {BRAND}", html, text, "verify_email", links={"verify": link}
+    )
+
+
+def reset_password(to: str, name: str, link: str) -> EmailMessage:
+    title = "Reset your password"
+    html = _layout(
+        title,
+        [
+            f"Hi {escape(name)},",
+            "Someone asked to reset the password for this account. "
+            "If it was you, use the button below. "
+            "The link works once, for 1 hour.",
+        ],
+        ("Choose a new password", link),
+        "If you did not ask for this, ignore this email. Your password stays the same.",
+    )
+    text = _text(
+        title, [f"Hi {name},", "Reset your password with this link (works once, for 1 hour):"], link
+    )
+    return EmailMessage(
+        to, f"{title} · {BRAND}", html, text, "reset_password", links={"reset": link}
+    )
+
+
+def invitation(to: str, inviter: str, org: str, role: str, link: str) -> EmailMessage:
+    title = f"Join {org} on {BRAND}"
+    html = _layout(
+        f"You're invited to join {org}",
+        [
+            f"{escape(inviter)} invited you to join <strong>{escape(org)}</strong> as <strong>"
+            f"{escape(role)}</strong>.",
+            "The invitation works for 7 days, only for this email address.",
+        ],
+        ("Accept invitation", link),
+        "If you were not expecting this, you can ignore this email.",
+    )
+    text = _text(
+        f"You're invited to join {org}",
+        [f"{inviter} invited you to join {org} as {role}.", "Accept within 7 days:"],
+        link,
+    )
+    return EmailMessage(to, title, html, text, "invitation", links={"invite": link})
+
+
+def security_alert(to: str, name: str, what: str) -> EmailMessage:
+    title = "Security change on your account"
+    html = _layout(
+        title,
+        [
+            f"Hi {escape(name)},",
+            f"This is to let you know: <strong>{escape(what)}</strong>.",
+            "If this was you, there is nothing to do.",
+        ],
+        None,
+        "If this was NOT you, reset your password straight away "
+        "and contact your organisation's owner.",
+    )
+    text = _text(
+        title,
+        [
+            f"Hi {name},",
+            f"This is to let you know: {what}.",
+            "If this was not you, reset your password straight away.",
+        ],
+        None,
+    )
+    return EmailMessage(to, f"{title} · {BRAND}", html, text, "security_alert")

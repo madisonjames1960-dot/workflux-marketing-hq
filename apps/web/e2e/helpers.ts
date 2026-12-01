@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 
 import { expect, type Page } from "@playwright/test";
 
@@ -56,4 +57,30 @@ export async function expectNoSidewaysScroll(page: Page) {
 /** Our message boxes (Next.js adds its own empty role="alert" route announcer). */
 export function errorBox(page: Page) {
   return page.locator('[role="alert"]:not(#__next-route-announcer__)');
+}
+
+/** Newest link of this kind ("verify", "reset", "invite") emailed to this address.
+ *  The test backend writes emails to E2E_EMAIL_FILE (EMAIL_BACKEND=file). */
+export async function emailLink(to: string, kind: string): Promise<string> {
+  const file = process.env.E2E_EMAIL_FILE ?? "/tmp/wmhq-e2e-emails.jsonl";
+  for (let i = 0; i < 50; i++) {
+    if (existsSync(file)) {
+      const lines = readFileSync(file, "utf8").trim().split("\n").filter(Boolean).reverse();
+      for (const line of lines) {
+        const m = JSON.parse(line) as { to: string; links: Record<string, string> };
+        if (m.to.toLowerCase() === to.toLowerCase() && m.links[kind]) {
+          const u = new URL(m.links[kind]);
+          return u.pathname + u.search; // relative, so it opens on the test web server
+        }
+      }
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`No ${kind} email to ${to}`);
+}
+
+/** Open the confirmation link from the sign-up email. */
+export async function confirmEmail(page: Page, address: string) {
+  await page.goto(await emailLink(address, "verify"));
+  await expect(page.getByRole("heading", { name: "Email confirmed" })).toBeVisible();
 }

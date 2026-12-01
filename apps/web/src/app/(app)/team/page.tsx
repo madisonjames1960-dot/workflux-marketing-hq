@@ -27,6 +27,7 @@ export default function TeamPage() {
   const router = useRouter();
   const me = session!.organizations.find((o) => o.id === session!.current_organization_id)!;
   const canManage = me.role === "owner" || me.role === "admin";
+  const verified = session!.user.email_verified;
   const roleOptions = me.role === "owner" ? ROLE_OPTIONS : ROLE_OPTIONS.filter((r) => r.value !== "owner");
 
   const [members, setMembers] = useState<Member[] | null>(null);
@@ -36,6 +37,7 @@ export default function TeamPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState("member");
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [invitedEmail, setInvitedEmail] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -75,6 +77,7 @@ export default function TeamPage() {
         body: { email: inviteEmail, role: inviteRole },
       });
       setInviteLink(`${window.location.origin}/invite?token=${encodeURIComponent(r.invite_token)}`);
+      setInvitedEmail(r.email);
       setInviteEmail("");
       await load();
     } catch (err) {
@@ -97,18 +100,23 @@ export default function TeamPage() {
 
       {canManage && (
         <Card title="Invite someone" description="They get a link that only works for this email, for 7 days.">
+          {!verified && (
+            <div className="mb-4">
+              <Alert tone="warning">Confirm your own email address first (see the link we sent you), then you can invite people.</Alert>
+            </div>
+          )}
           <form onSubmit={invite} className="grid gap-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
             <TextField label="Email" type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} />
             <SelectField label="Role" options={roleOptions} value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} />
-            <Button type="submit" loading={busy}>
+            <Button type="submit" loading={busy} disabled={!verified}>
               Create invite
             </Button>
           </form>
           {inviteLink && (
             <div className="mt-4 flex flex-col gap-2">
               <Alert tone="success">
-                Invitation created. Email sending is not switched on yet, so copy this link and send it yourself.
-                It is shown only once.
+                Invitation emailed to {invitedEmail}. You can also copy the link below and send it another way
+                (for example WhatsApp). It is shown only once.
               </Alert>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input readOnly value={inviteLink} aria-label="Invitation link" className="min-h-11 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm" />
