@@ -1,0 +1,131 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/Button";
+import { TextField } from "@/components/ui/Field";
+import { ApiError, api, type Session } from "@/lib/api";
+import { homeFor, useSession } from "@/lib/session";
+
+export default function LoginPage() {
+  const router = useRouter();
+  const { setSession } = useSession();
+  const [step, setStep] = useState<"password" | "code">("password");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submitPassword(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const s = await api<Session>("/api/auth/login", { method: "POST", body: { email, password } });
+      setSession(s);
+      if (s.mfa_required) {
+        setStep("code");
+      } else {
+        router.replace(homeFor(s));
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Sign-in failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitCode(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const s = await api<Session>("/api/auth/mfa/verify", { method: "POST", body: { code } });
+      setSession(s);
+      router.replace(homeFor(s));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Verification failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (step === "code") {
+    return (
+      <form onSubmit={submitCode} className="flex flex-col gap-5" noValidate>
+        <div>
+          <h1 className="text-xl font-semibold">Two-step login</h1>
+          <p className="mt-1 text-sm text-muted">
+            Enter the 6-digit code from your authenticator app, or one of your backup codes.
+          </p>
+        </div>
+        {error && <Alert tone="error">{error}</Alert>}
+        <TextField
+          label="Code"
+          name="code"
+          inputMode="text"
+          autoComplete="one-time-code"
+          autoFocus
+          required
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
+        <Button type="submit" loading={busy} full>
+          Verify
+        </Button>
+        <button
+          type="button"
+          className="text-sm text-brand-600 hover:underline"
+          onClick={() => {
+            setStep("password");
+            setCode("");
+            setError(null);
+          }}
+        >
+          Use a different account
+        </button>
+      </form>
+    );
+  }
+
+  return (
+    <form onSubmit={submitPassword} className="flex flex-col gap-5" noValidate>
+      <div>
+        <h1 className="text-xl font-semibold">Sign in</h1>
+        <p className="mt-1 text-sm text-muted">Welcome back to your marketing department.</p>
+      </div>
+      {error && <Alert tone="error">{error}</Alert>}
+      <TextField
+        label="Email"
+        type="email"
+        name="email"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <TextField
+        label="Password"
+        type="password"
+        name="password"
+        autoComplete="current-password"
+        required
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
+      <Button type="submit" loading={busy} full>
+        Sign in
+      </Button>
+      <p className="text-center text-sm text-muted">
+        New to Workflux?{" "}
+        <Link href="/register" className="font-medium text-brand-600 hover:underline">
+          Create an account
+        </Link>
+      </p>
+    </form>
+  );
+}

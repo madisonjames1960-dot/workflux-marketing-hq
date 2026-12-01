@@ -26,3 +26,11 @@ target/
 Thumbs.db
 .vscode/
 .idea/
+
+# Playwright
+test-results/
+playwright-report/
+*.tsbuildinfo
+
+# Redis local save file
+dump.rdb

@@ -1,0 +1,155 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+
+import { Logo } from "@/components/ui/Logo";
+import { PageSpinner } from "@/components/ui/Spinner";
+import { api, type Session } from "@/lib/api";
+import { NAV, SETTINGS_NAV, type NavItem } from "@/lib/nav";
+import { homeFor, useSession } from "@/lib/session";
+
+function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; onClick?: () => void }) {
+  if (!item.href) {
+    return (
+      <span
+        className="flex min-h-10 items-center justify-between rounded-lg px-3 text-sm text-slate-500"
+        title={`Coming in phase ${item.phase}`}
+      >
+        {item.label}
+        <span className="text-[10px] uppercase tracking-wide">Phase {item.phase}</span>
+      </span>
+    );
+  }
+  return (
+    <Link
+      href={item.href}
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={`flex min-h-10 items-center rounded-lg px-3 text-sm font-medium ${active ? "bg-brand-50 text-brand-700" : "text-slate-700 hover:bg-slate-100"}`}
+    >
+      {item.label}
+    </Link>
+  );
+}
+
+function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-6">
+      <ul className="flex flex-col gap-0.5">
+        {NAV.map((item) => (
+          <li key={item.label}>
+            <NavLink item={item} active={pathname === item.href} onClick={onNavigate} />
+          </li>
+        ))}
+      </ul>
+      <div>
+        <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">Settings</p>
+        <ul className="flex flex-col gap-0.5">
+          {SETTINGS_NAV.map((item) => (
+            <li key={item.label}>
+              <NavLink item={item} active={pathname === item.href} onClick={onNavigate} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </nav>
+  );
+}
+
+export default function AppLayout({ children }: { children: React.ReactNode }) {
+  const { session, loading, setSession, logout } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (loading) return;
+    if (!session) router.replace("/login");
+    else if (session.mfa_required || !session.current_organization_id) router.replace(homeFor(session));
+  }, [loading, session, router]);
+
+  if (loading || !session || !session.current_organization_id) return <PageSpinner />;
+  const current = session.organizations.find((o) => o.id === session.current_organization_id);
+
+  async function switchTo(id: string) {
+    const s = await api<Session>("/api/auth/switch-organization", { method: "POST", body: { organization_id: id } });
+    setSession(s);
+    router.replace("/overview");
+  }
+
+  return (
+    <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:p-2">
+        Skip to content
+      </a>
+      <aside className="hidden border-r border-slate-200 bg-white px-3 py-5 lg:block">
+        <div className="mb-6 px-3">
+          <Logo />
+        </div>
+        <Sidebar pathname={pathname} />
+      </aside>
+
+      {menuOpen && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <button aria-label="Close menu" className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85%] overflow-y-auto bg-white px-3 py-5 shadow-xl">
+            <div className="mb-6 px-3">
+              <Logo />
+            </div>
+            <Sidebar pathname={pathname} onNavigate={() => setMenuOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-col">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+          <button
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 lg:hidden"
+            aria-label="Open menu"
+            onClick={() => setMenuOpen(true)}
+          >
+            <span aria-hidden className="text-lg">☰</span>
+          </button>
+          <div className="min-w-0 flex-1">
+            {session.organizations.length > 1 ? (
+              <label className="flex items-center gap-2">
+                <span className="sr-only">Organisation</span>
+                <select
+                  value={session.current_organization_id}
+                  onChange={(e) => switchTo(e.target.value)}
+                  className="min-h-10 max-w-full truncate rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold"
+                >
+                  {session.organizations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className="truncate text-sm font-semibold">{current?.name}</p>
+            )}
+            <p className="text-xs capitalize text-muted">
+              {current?.kind} · {current?.role}
+            </p>
+          </div>
+          <div className="hidden text-right sm:block">
+            <p className="text-sm font-medium">{session.user.full_name}</p>
+            <p className="text-xs text-muted">{session.user.email}</p>
+          </div>
+          <button
+            onClick={() => logout().then(() => router.replace("/login"))}
+            className="min-h-10 rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          >
+            Sign out
+          </button>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}

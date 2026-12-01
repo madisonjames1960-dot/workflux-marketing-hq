@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+/* Workflux brand: blue and purple. Colours chosen for WCAG AA contrast on white. */
+@theme {
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-500: #4f46e5;
+  --color-brand-600: #4338ca;
+  --color-brand-700: #3730a3;
+  --color-accent-500: #7c3aed;
+  --color-ink: #0f172a;
+  --color-muted: #475569;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  color: var(--color-ink);
+  background: #f8fafc;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
