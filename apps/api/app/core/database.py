@@ -55,3 +55,7 @@ def get_db() -> Iterator[Session]:
 def check_database(session: Session) -> bool:
     session.execute(text("SELECT 1"))
     return True
+
+
+# Register the tenant-context listener on every Session.
+import app.core.tenancy  # noqa: E402, F401
