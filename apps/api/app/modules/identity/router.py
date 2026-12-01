@@ -7,12 +7,18 @@ from sqlalchemy.orm import Session
 from app.core import rate_limit
 from app.core.config import get_settings
 from app.core.database import get_db
-from app.core.deps import AuthContext, client_ip, get_auth
+from app.core.deps import AuthContext, client_ip, get_auth, get_auth_mfa_pending
 from app.core.tenancy import set_tenant_context
 from app.modules.audit.service import record_event
+from app.modules.identity import mfa
 from app.modules.identity.models import UserSession
 from app.modules.identity.schemas import (
     LoginRequest,
+    MfaCode,
+    MfaDisable,
+    MfaSetupOut,
+    MfaStatus,
+    RecoveryCodesOut,
     RegisterRequest,
     SessionOut,
     SwitchOrganizationRequest,
@@ -49,11 +55,22 @@ def _set_cookie(response: Response, token: str) -> None:
 
 
 def _session_out(db: Session, session: UserSession, user) -> SessionOut:
+    if session.mfa_pending:
+        # Before the second step: nothing about organisations yet.
+        return SessionOut(
+            user=UserOut.model_validate(user),
+            organizations=[],
+            current_organization_id=None,
+            csrf_token=session.csrf_token,
+            mfa_enabled=True,
+            mfa_required=True,
+        )
     return SessionOut(
         user=UserOut.model_validate(user),
         organizations=user_organizations(db, user.id),
         current_organization_id=session.current_organization_id,
         csrf_token=session.csrf_token,
+        mfa_enabled=mfa.is_enabled(db, user.id),
     )
 
 
@@ -108,13 +125,15 @@ def login(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, str(exc)) from exc
 
     rate_limit.reset("login:email", body.email)
-    orgs = user_organizations(db, user.id)
+    needs_code = mfa.is_enabled(db, user.id)
+    orgs = [] if needs_code else user_organizations(db, user.id)
     session, token = create_session(
         db,
         user=user,
         organization_id=orgs[0]["id"] if len(orgs) == 1 else None,
         ip=ip,
         user_agent=request.headers.get("user-agent"),
+        mfa_pending=needs_code,
     )
     out = _session_out(db, session, user)
     db.commit()
@@ -123,7 +142,9 @@ def login(
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> Response:
+def logout(
+    auth: AuthContext = Depends(get_auth_mfa_pending), db: Session = Depends(get_db)
+) -> Response:
     revoke_session(db, auth.session)
     record_event(db, action="auth.logout", organization_id=None, actor_user_id=auth.user.id)
     db.commit()
@@ -168,3 +189,105 @@ def switch_organization(
     out = _session_out(db, auth.session, auth.user)
     db.commit()
     return out
+
+
+# --- Two-step login (MFA) ----------------------------------------------------------------
+
+
+def _limit_mfa(user_id) -> None:
+    # 6-digit codes: limit guesses to 5 per 15 minutes per account.
+    _limit("mfa:user", str(user_id), 5, WINDOW_15_MIN)
+
+
+def _mfa_fail(db: Session, exc: mfa.MfaError) -> HTTPException:
+    if isinstance(exc, mfa.MfaInvalidCode):
+        db.commit()  # keep the failed-attempt audit event
+    else:
+        db.rollback()
+    return HTTPException(exc.status_code, str(exc))
+
+
+@router.get("/mfa", response_model=MfaStatus)
+def mfa_status(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> MfaStatus:
+    return MfaStatus(
+        enabled=mfa.is_enabled(db, auth.user.id),
+        recovery_codes_left=mfa.recovery_codes_left(db, auth.user.id),
+    )
+
+
+@router.post("/mfa/setup", response_model=MfaSetupOut)
+def mfa_setup(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> MfaSetupOut:
+    """Step 1: get a secret / QR link for the authenticator app."""
+    try:
+        secret, uri = mfa.start_setup(db, auth.user)
+    except mfa.MfaError as exc:
+        raise _mfa_fail(db, exc) from exc
+    db.commit()
+    return MfaSetupOut(secret=secret, otpauth_uri=uri)
+
+
+@router.post("/mfa/enable", response_model=RecoveryCodesOut)
+def mfa_enable(
+    body: MfaCode, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> RecoveryCodesOut:
+    """Step 2: confirm with a code from the app. Signs out the user's other devices."""
+    _limit_mfa(auth.user.id)
+    try:
+        codes = mfa.enable(db, auth.user, auth.session, body.code)
+    except mfa.MfaError as exc:
+        raise _mfa_fail(db, exc) from exc
+    rate_limit.reset("mfa:user", str(auth.user.id))
+    db.commit()
+    return RecoveryCodesOut(recovery_codes=codes)
+
+
+@router.post("/mfa/verify", response_model=SessionOut)
+def mfa_verify(
+    body: MfaCode,
+    auth: AuthContext = Depends(get_auth_mfa_pending),
+    db: Session = Depends(get_db),
+) -> SessionOut:
+    """Second step of login: a code from the app, or one recovery code."""
+    if not auth.session.mfa_pending:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You are already signed in")
+    _limit_mfa(auth.user.id)
+    try:
+        mfa.verify_login(db, auth.user, auth.session, body.code)
+    except mfa.MfaError as exc:
+        raise _mfa_fail(db, exc) from exc
+    rate_limit.reset("mfa:user", str(auth.user.id))
+    orgs = user_organizations(db, auth.user.id)
+    if len(orgs) == 1:
+        auth.session.current_organization_id = orgs[0]["id"]
+    out = _session_out(db, auth.session, auth.user)
+    db.commit()
+    return out
+
+
+@router.post("/mfa/disable", status_code=status.HTTP_204_NO_CONTENT)
+def mfa_disable(
+    body: MfaDisable, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> Response:
+    _limit_mfa(auth.user.id)
+    try:
+        mfa.disable(db, auth.user, auth.session, password=body.password, code=body.code)
+    except mfa.MfaError as exc:
+        raise _mfa_fail(db, exc) from exc
+    rate_limit.reset("mfa:user", str(auth.user.id))
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/mfa/recovery-codes", response_model=RecoveryCodesOut)
+def mfa_new_recovery_codes(
+    body: MfaCode, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> RecoveryCodesOut:
+    """Replace all recovery codes (old ones stop working)."""
+    _limit_mfa(auth.user.id)
+    try:
+        codes = mfa.regenerate_recovery_codes(db, auth.user, auth.session, body.code)
+    except mfa.MfaError as exc:
+        raise _mfa_fail(db, exc) from exc
+    rate_limit.reset("mfa:user", str(auth.user.id))
+    db.commit()
+    return RecoveryCodesOut(recovery_codes=codes)

@@ -11,7 +11,8 @@ cd apps/api
 python -m app.cli grant-platform-admin --email you@workfluxhq.site --role superadmin
 ```
 
-There is no way to become an admin through the website. After that, a superadmin can add
+There is no way to become an admin through the website. **The admin must then turn on
+two-step login** (authenticator app) — the admin area refuses accounts without it. After that, a superadmin can add
 other admins in the admin API.
 
 ## Roles
@@ -64,5 +65,4 @@ The action is recorded in the customer's own audit log so they can see it.
 
 ## Planned
 
-- Admin accounts will be required to use two-step login (MFA) once MFA is built.
 - Revenue, usage and AI infrastructure views arrive with billing (Phase 6) and AI (Phase 3).

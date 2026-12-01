@@ -37,6 +37,7 @@ jobs:
       TEST_DATABASE_URL: postgresql+psycopg://wmhq_app:ci_only_password@localhost:5432/wmhq_test
       DATABASE_URL: postgresql+psycopg://wmhq_app:ci_only_password@localhost:5432/wmhq_test
       SECRET_KEY: ci-only-secret-key-not-real
+      DATA_ENCRYPTION_KEY: Y2ktb25seS1rZXktMzItYnl0ZXMtbG9uZy0hISEhISE=
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

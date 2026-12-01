@@ -7,9 +7,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select, text
 
+from app.core import totp
+from app.core.crypto import encrypt
 from app.core.tenancy import set_platform_admin_context, set_tenant_context
 from app.modules.audit.models import AuditEvent
-from app.modules.identity.models import User
+from app.modules.identity.models import User, UserMfa
 from app.modules.organizations.models import Workspace
 from app.modules.platform.models import PlatformAdmin, SupportAccessGrant
 
@@ -33,20 +35,52 @@ def register(api, email, org, kind="agency"):
 
 
 def login(api, email):
+    """Signs in; for MFA accounts (admins) also completes the second step."""
     api.cookies.clear()
     r = api.post("/api/auth/login", json={"email": email, "password": PW})
     assert r.status_code == 200, r.text
-    return r.json()
+    body = r.json()
+    if body["mfa_required"]:
+        secret = ADMIN_SECRETS[email]
+        _db = ADMIN_SECRETS["_db"]
+        user = _db.scalar(select(User).where(User.email == email))
+        _db.get(UserMfa, user.id).last_used_step = None  # tests log in many times per 30s
+        _db.flush()
+        r = api.post("/api/auth/mfa/verify", json={"code": totp.code_for(secret)}, headers=h(body))
+        assert r.status_code == 200, r.text
+        body = r.json()
+    return body
 
 
 def h(s):
     return {"X-CSRF-Token": s["csrf_token"]}
 
 
-def make_admin(db, email, role="superadmin"):
+ADMIN_SECRETS: dict = {}
+
+
+def give_mfa(db, email):
+    user = db.scalar(select(User).where(User.email == email))
+    secret = totp.new_secret()
+    db.add(
+        UserMfa(
+            user_id=user.id,
+            secret_encrypted=encrypt(secret, f"mfa:{user.id}"),
+            enabled_at=datetime.now(UTC),
+        )
+    )
+    ADMIN_SECRETS[email] = secret
+    ADMIN_SECRETS["_db"] = db
+    db.flush()
+
+
+def make_admin(db, email, role="superadmin", with_mfa=True):
+    """Platform admins must have two-step login, so test admins get it turned on."""
     user = db.scalar(select(User).where(User.email == email))
     db.add(PlatformAdmin(user_id=user.id, role=role))
     db.flush()
+    if with_mfa:
+        give_mfa(db, email)
 
 
 @pytest.fixture
@@ -317,7 +351,11 @@ def test_superadmin_manages_admins_with_safety_rules(api, db, world):
     assert api.delete(f"/api/admin/admins/{staff_id}", headers=h(staff)).status_code == 400
 
     login(api, "helper@workfluxhq.ng")
-    assert api.get("/api/admin/admins").status_code == 403
+    r = api.get("/api/admin/organizations")
+    assert r.status_code == 403 and "two-step" in r.json()["detail"]  # new admin: no MFA yet
+    give_mfa(db, "helper@workfluxhq.ng")
+    login(api, "helper@workfluxhq.ng")
+    assert api.get("/api/admin/admins").status_code == 403  # support role: no admin management
     assert api.get("/api/admin/organizations").status_code == 200
 
 
@@ -352,3 +390,11 @@ def test_cli_creates_first_admin(migrated_engine):
             s.execute(text("DELETE FROM platform_admins WHERE user_id = :u"), {"u": user.id})
             s.delete(user)
             s.commit()
+
+
+def test_admin_without_two_step_login_is_refused(api, db, world):
+    register(api, "nomfa@workfluxhq.ng", "No MFA Org", kind="business")
+    make_admin(db, "nomfa@workfluxhq.ng", role="support", with_mfa=False)
+    login(api, "nomfa@workfluxhq.ng")
+    r = api.get("/api/admin/organizations")
+    assert r.status_code == 403 and "two-step" in r.json()["detail"]

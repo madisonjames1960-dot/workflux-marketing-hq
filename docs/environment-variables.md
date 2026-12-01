@@ -11,6 +11,7 @@ Each environment (development, staging, production) has its own values. Real val
 | `DATABASE_URL` | Yes | `postgresql+psycopg://user:pass@host:5432/db` | PostgreSQL only |
 | `DATABASE_POOL_SIZE` | No | `5` | 1–50 |
 | `SECRET_KEY` | Yes | (random) | Min 16 chars in development, min 32 in staging/production |
+| `DATA_ENCRYPTION_KEY` | Yes | (random) | 32 random bytes, base64. Encrypts secrets in the database (MFA now, integration tokens later). **Back it up**: if lost, those secrets cannot be read. Different per environment |
 | `CORS_ORIGINS` | No | `http://localhost:3000` | Comma-separated. `*` is refused in staging/production |
 | `REDIS_URL` | Yes | `redis://localhost:6379/0` | Rate limits now; job queues later |
 | `SESSION_COOKIE_NAME` | No | `wmhq_session` | |
@@ -26,6 +27,12 @@ Generate a secret key:
 
 ```
 python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Generate a data encryption key:
+
+```
+python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
 ```
 
 New variables (AI providers, payments, storage, email) will be added here in the phase that introduces them.

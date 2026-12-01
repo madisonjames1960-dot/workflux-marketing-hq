@@ -49,3 +49,31 @@ class SessionOut(BaseModel):
     current_organization_id: uuid.UUID | None
     # Send this back in the X-CSRF-Token header on every POST/PUT/PATCH/DELETE.
     csrf_token: str
+    mfa_enabled: bool = False
+    # True right after the password step: send the code to /api/auth/mfa/verify next.
+    mfa_required: bool = False
+
+
+class MfaCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: str = Field(min_length=6, max_length=20)
+
+
+class MfaDisable(MfaCode):
+    password: str = Field(min_length=1, max_length=200)
+
+
+class MfaSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class RecoveryCodesOut(BaseModel):
+    # Shown once. The user must save them somewhere safe.
+    recovery_codes: list[str]
+
+
+class MfaStatus(BaseModel):
+    enabled: bool
+    recovery_codes_left: int

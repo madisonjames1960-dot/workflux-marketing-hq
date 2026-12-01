@@ -83,6 +83,7 @@ def create_session(
     organization_id: uuid.UUID | None,
     ip: str | None,
     user_agent: str | None,
+    mfa_pending: bool = False,
 ) -> tuple[UserSession, str]:
     """Return the session row and the raw token (sent once, in the cookie)."""
     settings = get_settings()
@@ -92,6 +93,7 @@ def create_session(
         token_hash=token_digest(token),
         csrf_token=new_token(),
         current_organization_id=organization_id,
+        mfa_pending=mfa_pending,
         expires_at=now() + timedelta(days=settings.session_absolute_days),
         ip_address=ip,
         user_agent=(user_agent or "")[:300] or None,

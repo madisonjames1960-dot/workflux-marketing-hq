@@ -4,6 +4,7 @@ Each environment (development, staging, production) uses its own .env / secrets.
 Nothing secret is hardcoded here.
 """
 
+import base64
 from functools import lru_cache
 from typing import Literal
 
@@ -26,6 +27,10 @@ class Settings(BaseSettings):
 
     # Used later for signing sessions/tokens. Must be long and random outside development.
     secret_key: str = Field(..., min_length=16)
+
+    # 32 random bytes, base64-encoded. Encrypts secrets stored in the database
+    # (MFA secrets now; integration tokens later). Losing it makes those unreadable.
+    data_encryption_key: str = Field(..., min_length=40)
 
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000"
@@ -54,6 +59,13 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _check_safe_for_environment(self) -> "Settings":
+        try:
+            if len(base64.b64decode(self.data_encryption_key, validate=True)) != 32:
+                raise ValueError
+        except ValueError:
+            raise ValueError(
+                "DATA_ENCRYPTION_KEY must be 32 random bytes, base64-encoded"
+            ) from None
         if not self.database_url.startswith("postgresql"):
             raise ValueError("DATABASE_URL must be a PostgreSQL URL")
         if self.environment in ("staging", "production"):

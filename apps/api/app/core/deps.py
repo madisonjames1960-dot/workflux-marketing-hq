@@ -66,11 +66,13 @@ def client_ip(request: Request) -> str | None:
         return None
 
 
-def get_auth(request: Request, db: Session = Depends(get_db)) -> AuthContext:
+def _load_auth(request: Request, db: Session, *, allow_mfa_pending: bool) -> AuthContext:
     token = request.cookies.get(get_settings().session_cookie_name)
     session = load_session(db, token) if token else None
     if session is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Please sign in")
+    if session.mfa_pending and not allow_mfa_pending:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Enter your two-step login code")
     if request.method in UNSAFE_METHODS:
         sent = request.headers.get(CSRF_HEADER, "")
         if not sent or not tokens_match(sent, session.csrf_token):
@@ -79,6 +81,16 @@ def get_auth(request: Request, db: Session = Depends(get_db)) -> AuthContext:
             )
     user = db.get(User, session.user_id)
     return AuthContext(session=session, user=user)
+
+
+def get_auth(request: Request, db: Session = Depends(get_db)) -> AuthContext:
+    """A fully signed-in user (password and, if turned on, two-step code)."""
+    return _load_auth(request, db, allow_mfa_pending=False)
+
+
+def get_auth_mfa_pending(request: Request, db: Session = Depends(get_db)) -> AuthContext:
+    """Also accepts a session still waiting for its two-step code (verify / log out only)."""
+    return _load_auth(request, db, allow_mfa_pending=True)
 
 
 def get_tenant(
@@ -129,7 +141,9 @@ def _support_tenant(request: Request, auth: AuthContext, db: Session) -> TenantC
 
     grant_id = auth.session.support_grant_id
     org_id = auth.session.current_organization_id
-    still_admin = db.get(PlatformAdmin, auth.user.id) is not None
+    from app.modules.identity.mfa import is_enabled as mfa_enabled
+
+    still_admin = db.get(PlatformAdmin, auth.user.id) is not None and mfa_enabled(db, auth.user.id)
     set_tenant_context(db, org_id, auth.user.id)
     grant = db.get(SupportAccessGrant, grant_id) if org_id else None
     valid = (
@@ -178,12 +192,18 @@ def _support_tenant(request: Request, auth: AuthContext, db: Session) -> TenantC
 def get_platform_admin(
     auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
 ) -> AdminContext:
+    from app.modules.identity.mfa import is_enabled as mfa_enabled
     from app.modules.platform.models import PlatformAdmin
 
     admin = db.get(PlatformAdmin, auth.user.id)
     if admin is None:
         # Same answer as a missing page: do not reveal that an admin area exists.
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+    if not mfa_enabled(db, auth.user.id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Turn on two-step login in your account settings to use the admin area",
+        )
     set_platform_admin_context(db, auth.user.id)
     return AdminContext(session=auth.session, user=auth.user, admin_role=admin.role)
 

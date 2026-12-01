@@ -30,6 +30,25 @@ All endpoints are under `/api`. Interactive docs: `/api/docs` (not in production
 | GET | `/api/workspaces` | member | Workspaces of current organisation |
 | POST | `/api/workspaces` | `workspaces.manage` + CSRF | Agencies: add a client workspace |
 
+## Two-step login (MFA)
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/auth/mfa` | session | `enabled`, `recovery_codes_left` |
+| POST | `/api/auth/mfa/setup` | session + CSRF | Get `secret` + `otpauth_uri` (show as QR code) |
+| POST | `/api/auth/mfa/enable` | session + CSRF | Confirm with a 6-digit code; returns 10 recovery codes (shown once) |
+| POST | `/api/auth/mfa/verify` | password-step session + CSRF | Second login step: app code or recovery code |
+| POST | `/api/auth/mfa/disable` | session + CSRF | Needs password **and** a code |
+| POST | `/api/auth/mfa/recovery-codes` | session + CSRF | New set of recovery codes (old ones stop working) |
+
+Login with MFA on: `/api/auth/login` returns `mfa_required: true` and no organisations. Until
+`/mfa/verify` succeeds, every other endpoint returns 401 (log out still works).
+
+Security: TOTP (RFC 6238, 6 digits, 30 s, ±30 s drift); secret encrypted with AES-256-GCM
+(`DATA_ENCRYPTION_KEY`), bound to the user; recovery codes stored as HMACs, single use;
+each app code works once; 5 wrong codes per 15 minutes per account; turning MFA on or off
+signs out the user's other devices. **Platform admins cannot use the admin area without MFA.**
+
 ## Team
 
 | Method | Path | Auth | Purpose |
