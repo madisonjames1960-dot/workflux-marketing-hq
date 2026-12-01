@@ -16,6 +16,9 @@ from app.core.models import UUIDPrimaryKey
 class AuditEvent(UUIDPrimaryKey, Base):
     __tablename__ = "audit_events"
     __table_args__ = (Index("ix_audit_events_org_created", "organization_id", "created_at"),)
+    # Write-only from the app: never read the row back after insert. Platform events
+    # (no organisation) are not readable by tenants, so a read-back would be refused by RLS.
+    __mapper_args__ = {"eager_defaults": False}
 
     # NULL = platform-level event (not tied to one customer).
     organization_id: Mapped[uuid.UUID | None] = mapped_column(

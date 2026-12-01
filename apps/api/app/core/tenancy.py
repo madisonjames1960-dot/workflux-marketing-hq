@@ -34,7 +34,13 @@ def _apply(session: Session, connection) -> None:
 def set_tenant_context(
     session: Session, org_id: uuid.UUID | None, user_id: uuid.UUID | None = None
 ) -> None:
-    """Act as `user_id` inside organisation `org_id` from now on in this session."""
+    """Act as `user_id` inside organisation `org_id` from now on in this session.
+
+    Pending changes are flushed first, so they are written under the context they were
+    made in, never under the next one.
+    """
+    if session.new or session.dirty or session.deleted:
+        session.flush()
     session.info[ORG_KEY] = org_id
     session.info[USER_KEY] = user_id
     _apply(session, session.connection())

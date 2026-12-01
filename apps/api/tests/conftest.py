@@ -17,6 +17,8 @@ if not TEST_DATABASE_URL:
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["ENVIRONMENT"] = "test"
 os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-real-use")
+# Redis database 15 is reserved for tests and wiped before each test.
+os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
 
 
 @pytest.fixture(scope="session")
@@ -64,9 +66,40 @@ def make_user(db):
     return _make
 
 
+@pytest.fixture(autouse=True)
+def clean_redis():
+    from app.core.rate_limit import get_redis
+
+    get_redis().flushdb()
+    yield
+
+
 @pytest.fixture
 def client() -> TestClient:
+    """App client without a database (health checks)."""
     from app.main import create_app
 
     with TestClient(create_app()) as c:
+        yield c
+
+
+@pytest.fixture
+def api(db):
+    """App client whose requests use the test transaction (rolled back afterwards).
+
+    Each request starts with a clean tenant context, like a fresh request in production.
+    """
+    from app.core.database import get_db
+    from app.core.tenancy import clear_tenant_context
+    from app.main import create_app
+
+    app = create_app()
+
+    def test_db():
+        db.info.clear()
+        clear_tenant_context(db)
+        yield db
+
+    app.dependency_overrides[get_db] = test_db
+    with TestClient(app, base_url="http://testserver") as c:
         yield c

@@ -30,6 +30,24 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed frontend origins.
     cors_origins: str = "http://localhost:3000"
 
+    # Redis (rate limits now; Celery queues later).
+    redis_url: str = "redis://localhost:6379/0"
+
+    # Login sessions.
+    session_cookie_name: str = "wmhq_session"
+    session_idle_hours: int = Field(24 * 7, ge=1, le=24 * 30)
+    session_absolute_days: int = Field(30, ge=1, le=90)
+
+    # Login / sign-up rate limits (per 15 minutes unless noted).
+    login_limit_per_ip: int = Field(20, ge=1)
+    login_limit_per_email: int = Field(8, ge=1)
+    register_limit_per_ip_hour: int = Field(10, ge=1)
+
+    @property
+    def cookie_secure(self) -> bool:
+        # HTTPS-only cookies everywhere except local development and tests.
+        return self.environment in ("staging", "production")
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

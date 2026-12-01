@@ -1,9 +1,11 @@
 """Organisation business logic. Callers own the transaction (commit/rollback)."""
 
 import re
+import secrets
 import uuid
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.tenancy import set_tenant_context
@@ -48,16 +50,33 @@ def create_organization(
         raise OrganizationError("Organisation name must be 2-200 characters")
     if kind not in ORG_KINDS:
         raise OrganizationError(f"kind must be one of {ORG_KINDS}")
+    explicit_slug = slug is not None
     slug = slug or slugify(name)
+    if not explicit_slug and len(slug) < 3:
+        slug = f"org-{slug}".strip("-")
     if not SLUG_RE.match(slug):
         raise OrganizationError("Slug must be 3-80 lowercase letters, numbers or hyphens")
 
     org_id = uuid.uuid4()
     set_tenant_context(db, org_id, owner.id)
 
-    org = Organization(id=org_id, name=name, slug=slug, kind=kind)
-    db.add(org)
-    db.flush()
+    # Slugs are unique across all customers, but RLS hides other customers' slugs,
+    # so we try to insert and add a short random suffix if the name is taken.
+    org = None
+    for attempt in range(5):
+        candidate = slug if attempt == 0 else f"{slug[:72]}-{secrets.token_hex(3)}"
+        try:
+            with db.begin_nested():
+                org = Organization(id=org_id, name=name, slug=candidate, kind=kind)
+                db.add(org)
+                db.flush()
+            break
+        except IntegrityError as exc:
+            if explicit_slug:
+                raise OrganizationError("That organisation address is already taken") from exc
+            org = None
+    if org is None:
+        raise OrganizationError("Could not create the organisation. Please try again.")
     db.add(
         Workspace(
             organization_id=org_id,

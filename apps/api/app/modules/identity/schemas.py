@@ -1,0 +1,51 @@
+import uuid
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class RegisterRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    email: EmailStr = Field(max_length=320)
+    password: str = Field(min_length=1, max_length=200)
+    full_name: str = Field(min_length=2, max_length=200)
+    organization_name: str = Field(min_length=2, max_length=200)
+    organization_kind: Literal["business", "agency"] = "business"
+
+
+class LoginRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr = Field(max_length=320)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class SwitchOrganizationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    organization_id: uuid.UUID
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    full_name: str
+
+
+class OrganizationSummary(BaseModel):
+    id: uuid.UUID
+    name: str
+    slug: str
+    kind: str
+    role: str
+
+
+class SessionOut(BaseModel):
+    user: UserOut
+    organizations: list[OrganizationSummary]
+    current_organization_id: uuid.UUID | None
+    # Send this back in the X-CSRF-Token header on every POST/PUT/PATCH/DELETE.
+    csrf_token: str

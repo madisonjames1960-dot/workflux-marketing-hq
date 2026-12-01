@@ -9,7 +9,7 @@ This is an **independent product**. It shares no code, database, credentials or 
 | Phase | State |
 | --- | --- |
 | 0 — Inspection and architecture | Approved |
-| 1 — SaaS foundation | In progress (steps 1–2 done: backend skeleton, tenancy tables + RLS) |
+| 1 — SaaS foundation | In progress (steps 1–3 done: backend skeleton, tenancy + RLS, sign-up/login) |
 
 ## Repository layout
 
@@ -24,7 +24,7 @@ docs/          Architecture, environment variables, phase reports
 
 ## Run the backend locally (Windows PowerShell)
 
-Needs Python 3.12 and PostgreSQL 16. Docker is **not** required for local development.
+Needs Python 3.12, PostgreSQL 16 and Redis (on Windows: Memurai or Redis in WSL). Docker is **not** required for local development.
 
 ```powershell
 cd apps\api

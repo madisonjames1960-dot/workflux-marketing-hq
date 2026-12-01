@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.modules.health.router import router as health_router
+from app.modules.identity.router import router as auth_router
+from app.modules.organizations.router import router as org_router
 
 
 def create_app() -> FastAPI:
@@ -26,9 +28,11 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", "X-Requested-With"],
+        allow_headers=["Content-Type", "X-CSRF-Token"],
     )
     app.include_router(health_router)
+    app.include_router(auth_router)
+    app.include_router(org_router)
     return app
 
 
