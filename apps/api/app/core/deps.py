@@ -24,7 +24,13 @@ from app.core.security import tokens_match
 from app.core.tenancy import set_platform_admin_context, set_tenant_context
 from app.modules.identity.models import User, UserSession
 from app.modules.identity.service import load_session
-from app.modules.organizations.models import Membership, Organization, Role, RolePermission
+from app.modules.organizations.models import (
+    Membership,
+    Organization,
+    Role,
+    RolePermission,
+    Workspace,
+)
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 CSRF_HEADER = "X-CSRF-Token"
@@ -44,6 +50,7 @@ class TenantContext:
     membership: Membership | None  # None in support mode (platform admin, not a member)
     role_key: str
     permissions: frozenset[str]
+    workspace: "Workspace | None" = None  # the client/workspace being worked in
     is_support: bool = False
 
 
@@ -132,7 +139,25 @@ def get_tenant(
         membership=membership,
         role_key=role.key,
         permissions=permissions,
+        workspace=_resolve_workspace(db, auth.session),
     )
+
+
+def _resolve_workspace(db: Session, session: UserSession) -> Workspace:
+    """The session's workspace if it is in the current organisation, else the default one.
+    RLS already limits the query to the current organisation."""
+    ws = None
+    if session.current_workspace_id:
+        ws = db.get(Workspace, session.current_workspace_id)
+    if ws is None:
+        ws = db.scalar(select(Workspace).where(Workspace.is_default.is_(True)))
+    if ws is None:
+        ws = db.scalar(select(Workspace).order_by(Workspace.created_at))
+    if ws is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This organisation has no workspace")
+    if session.current_workspace_id != ws.id:
+        session.current_workspace_id = ws.id
+    return ws
 
 
 def _support_tenant(request: Request, auth: AuthContext, db: Session) -> TenantContext:
@@ -185,6 +210,7 @@ def _support_tenant(request: Request, auth: AuthContext, db: Session) -> TenantC
         membership=None,
         role_key="support",
         permissions=frozenset(),
+        workspace=_resolve_workspace(db, auth.session),
         is_support=True,
     )
 

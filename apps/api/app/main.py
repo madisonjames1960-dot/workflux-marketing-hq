@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.modules.business.router import router as business_router
 from app.modules.health.router import router as health_router
 from app.modules.identity.router import router as auth_router
 from app.modules.organizations.router import router as org_router
@@ -52,6 +53,7 @@ def create_app() -> FastAPI:
     app.include_router(team_router)
     app.include_router(admin_router)
     app.include_router(customer_router)
+    app.include_router(business_router)
     return app
 
 

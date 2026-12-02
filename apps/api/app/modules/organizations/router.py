@@ -1,5 +1,7 @@
 """Organisation and workspace endpoints. All data access goes through RLS."""
 
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -57,6 +59,29 @@ def list_workspaces(
 ) -> list[WorkspaceOut]:
     rows = db.scalars(select(Workspace).order_by(Workspace.is_default.desc(), Workspace.name))
     return [WorkspaceOut.model_validate(w) for w in rows]
+
+
+@router.get("/workspaces/current", response_model=WorkspaceOut)
+def current_workspace(tenant: TenantContext = Depends(get_tenant), db: Session = Depends(get_db)):
+    out = WorkspaceOut.model_validate(tenant.workspace)
+    db.commit()  # keeps the resolved workspace on the session
+    return out
+
+
+@router.post("/workspaces/{workspace_id}/select", response_model=WorkspaceOut)
+def select_workspace(
+    workspace_id: uuid.UUID,
+    tenant: TenantContext = Depends(get_tenant),
+    db: Session = Depends(get_db),
+) -> WorkspaceOut:
+    """Work in another workspace of the current organisation (agencies: switch client)."""
+    ws = db.get(Workspace, workspace_id)  # RLS: only this organisation's workspaces
+    if ws is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workspace not found")
+    tenant.session.current_workspace_id = ws.id
+    out = WorkspaceOut.model_validate(ws)
+    db.commit()
+    return out
 
 
 @router.post("/workspaces", response_model=WorkspaceOut, status_code=status.HTTP_201_CREATED)

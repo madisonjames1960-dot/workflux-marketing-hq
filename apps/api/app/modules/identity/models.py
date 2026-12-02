@@ -51,6 +51,10 @@ class UserSession(UUIDPrimaryKey, Base):
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The workspace being worked in (agencies: which client). Checked on every request.
+    current_workspace_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="SET NULL")
+    )
     # True between a correct password and a correct second-step code (MFA users only).
     mfa_pending: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="false")
     # Set while a platform admin is viewing a customer under an approved support grant.

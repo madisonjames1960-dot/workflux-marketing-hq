@@ -2,6 +2,7 @@
 
 from app.core.rate_limit_model import RateLimitCounter
 from app.modules.audit.models import AuditEvent
+from app.modules.business.models import BrandProfile, BusinessProfile
 from app.modules.email.models import EmailLog
 from app.modules.identity.models import EmailToken, MfaRecoveryCode, User, UserMfa, UserSession
 from app.modules.organizations.models import (
@@ -17,6 +18,8 @@ from app.modules.team.models import Invitation
 
 __all__ = [
     "AuditEvent",
+    "BrandProfile",
+    "BusinessProfile",
     "EmailLog",
     "EmailToken",
     "Invitation",

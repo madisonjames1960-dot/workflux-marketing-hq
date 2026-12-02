@@ -189,6 +189,7 @@ def switch_organization(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Organisation not found")
     auth.session.current_organization_id = body.organization_id
     auth.session.support_grant_id = None  # leaving support mode, if in it
+    auth.session.current_workspace_id = None  # default workspace of the new organisation
     set_tenant_context(db, body.organization_id, auth.user.id)
     record_event(
         db,
