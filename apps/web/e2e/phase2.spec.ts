@@ -44,6 +44,14 @@ async function next(page: import("@playwright/test").Page, stepTitle: RegExp) {
   await test.step(`save and go to ${stepTitle.source}`, async () => {
     const button = page.getByRole("button", { name: "Save and continue" });
     await expect(button).toBeEnabled();
+    if (process.env.E2E_DEBUG_LAYOUT) {
+      for (let i = 0; i < 5; i++) {
+        const box = await button.boundingBox();
+        const info = await page.evaluate(() => ({ y: window.scrollY, h: document.documentElement.scrollHeight, vh: window.innerHeight, w: document.documentElement.scrollWidth }));
+        console.log("LAYOUT", i, JSON.stringify(box), JSON.stringify(info));
+        await page.waitForTimeout(200);
+      }
+    }
     await button.click();
     await expect(page.getByRole("heading", { name: stepTitle })).toBeVisible({ timeout: 15_000 });
   });
