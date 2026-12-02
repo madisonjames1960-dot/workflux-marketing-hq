@@ -30,11 +30,15 @@ def get_engine() -> Engine:
     global _engine, _session_factory
     if _engine is None:
         settings = get_settings()
+        connect_args: dict = {"connect_timeout": 5}
+        if "-pooler." in settings.database_url:
+            # Poolers in transaction mode (e.g. Neon's) cannot keep prepared statements.
+            connect_args["prepare_threshold"] = None
         _engine = create_engine(
             settings.database_url,
             pool_size=settings.database_pool_size,
             pool_pre_ping=True,
-            connect_args={"connect_timeout": 5},
+            connect_args=connect_args,
         )
         _session_factory = sessionmaker(bind=_engine, autoflush=False, expire_on_commit=False)
     return _engine
@@ -50,6 +54,33 @@ def get_db() -> Iterator[Session]:
         yield session
     finally:
         session.close()
+
+
+class UnsafeDatabaseRole(RuntimeError):
+    pass
+
+
+def check_role_is_restricted(engine: Engine) -> None:
+    """The app's database login must not be able to skip Row-Level Security.
+
+    Superusers and roles with BYPASSRLS (directly or through a role they belong to, such as
+    Neon's neon_superuser) ignore every tenant policy.
+    """
+    sql = text(
+        """
+        SELECT bool_or(r.rolsuper) AS super, bool_or(r.rolbypassrls) AS bypass
+        FROM pg_roles r
+        WHERE pg_has_role(current_user, r.oid, 'USAGE')
+        """
+    )
+    with engine.connect() as conn:
+        row = conn.execute(sql).one()
+        user = conn.execute(text("SELECT current_user")).scalar_one()
+    if row.super or row.bypass:
+        raise UnsafeDatabaseRole(
+            f"Database login '{user}' can skip Row-Level Security (superuser or BYPASSRLS). "
+            "Use the restricted app login in DATABASE_URL (see docs/deploy-staging.md)."
+        )
 
 
 def check_database(session: Session) -> bool:

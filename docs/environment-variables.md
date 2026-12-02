@@ -8,7 +8,10 @@ Each environment (development, staging, production) has its own values. Real val
 | --- | --- | --- | --- |
 | `ENVIRONMENT` | No | `development` | One of `development`, `test`, `staging`, `production` |
 | `DEBUG` | No | `false` | Must be `false` in staging and production |
-| `DATABASE_URL` | Yes | `postgresql+psycopg://user:pass@host:5432/db` | PostgreSQL only |
+| `DATABASE_URL` | Yes* | `postgresql://user:pass@host:5432/db` | The app's login. Must **not** be able to skip RLS (checked at start in staging/production). *Or leave empty and use the two below |
+| `MIGRATION_DATABASE_URL` | No | Neon owner string | Login for setup + migrations only |
+| `APP_DB_PASSWORD` | No | random 32+ chars | With `MIGRATION_DATABASE_URL`: the backend creates/uses the restricted login `APP_DB_ROLE` |
+| `APP_DB_ROLE` | No | `wmhq_app` | Name of that restricted login |
 | `DATABASE_POOL_SIZE` | No | `5` | 1–50 |
 | `SECRET_KEY` | Yes | (random) | Min 16 chars in development, min 32 in staging/production |
 | `DATA_ENCRYPTION_KEY` | Yes | (random) | 32 random bytes, base64. Encrypts secrets in the database (MFA now, integration tokens later). **Back it up**: if lost, those secrets cannot be read. Different per environment |
@@ -18,7 +21,7 @@ Each environment (development, staging, production) has its own values. Real val
 | `RESEND_API_KEY` | Yes (prod) | `re_...` | Secret. A key made **only** for Marketing HQ, with "Sending access". Set it in Render's environment settings, never in git or chat |
 | `EMAIL_FROM` | Yes (prod) | `Workflux Marketing HQ <no-reply@workfluxhq.site>` | Sender. Its domain must be verified in Resend |
 | `EMAIL_FILE_PATH` | No | `sent-emails.jsonl` | Only for `EMAIL_BACKEND=file` |
-| `REDIS_URL` | Yes | `redis://localhost:6379/0` | Rate limits now; job queues later |
+| `REDIS_URL` | No | `redis://localhost:6379/0` | Empty = rate limits stored in PostgreSQL. Needed later for background workers |
 | `SESSION_COOKIE_NAME` | No | `wmhq_session` | |
 | `SESSION_IDLE_HOURS` | No | `168` | Sign out after this long with no activity (1–720) |
 | `SESSION_ABSOLUTE_DAYS` | No | `30` | Sign out after this long regardless (1–90) |

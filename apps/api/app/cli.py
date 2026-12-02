@@ -32,13 +32,69 @@ def grant_platform_admin(email: str, role: str) -> int:
     return 0
 
 
+def provision_db_role() -> int:
+    """Create the restricted app login using the owner login (or update its password).
+
+    The app login cannot skip Row-Level Security: no superuser, no BYPASSRLS. It may only
+    read and write table rows. Safe to run on every start. Stops with an error if the
+    login exists but is not safe.
+    """
+    from psycopg import sql
+    from sqlalchemy import create_engine, pool, text
+
+    from app.core.config import get_settings
+    from app.core.database import check_role_is_restricted
+
+    s = get_settings()
+    if not (s.migration_database_url and s.app_db_password):
+        print("provision-db-role: skipped (MIGRATION_DATABASE_URL / APP_DB_PASSWORD not set)")
+        return 0
+    engine = create_engine(s.migration_database_url, poolclass=pool.NullPool)
+    with engine.begin() as conn:
+        raw = conn.connection.driver_connection
+        role, pw = sql.Identifier(s.app_db_role), sql.Literal(s.app_db_password)
+        exists = conn.execute(
+            text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": s.app_db_role}
+        ).scalar()
+        if exists:
+            raw.execute(sql.SQL("ALTER ROLE {} WITH LOGIN PASSWORD {}").format(role, pw))
+        else:
+            raw.execute(
+                sql.SQL(
+                    "CREATE ROLE {} WITH LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE "
+                    "PASSWORD {}"
+                ).format(role, pw)
+            )
+        dbname = sql.Identifier(conn.execute(text("SELECT current_database()")).scalar_one())
+        for stmt in (
+            "GRANT CONNECT ON DATABASE {db} TO {r}",
+            "GRANT USAGE ON SCHEMA public TO {r}",
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {r}",
+            "GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {r}",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {r}",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO {r}",
+        ):
+            raw.execute(sql.SQL(stmt).format(db=dbname, r=role))
+    # Prove it: log in as the app login and confirm it cannot skip Row-Level Security.
+    check_role_is_restricted(create_engine(s.database_url, poolclass=pool.NullPool))
+    print(
+        f"provision-db-role: '{s.app_db_role}' is ready and restricted "
+        f"({'password updated' if exists else 'created'})"
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     g = sub.add_parser("grant-platform-admin", help="Make an existing user a platform admin")
     g.add_argument("--email", required=True)
     g.add_argument("--role", choices=["superadmin", "support"], default="superadmin")
+    sub.add_parser("provision-db-role", help="Create/update the restricted app database login")
     args = parser.parse_args(argv)
+    if args.command == "provision-db-role":
+        return provision_db_role()
     if args.command == "grant-platform-admin":
         return grant_platform_admin(args.email, args.role)
     return 2

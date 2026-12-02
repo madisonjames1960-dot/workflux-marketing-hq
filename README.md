@@ -25,7 +25,7 @@ docs/          Architecture, environment variables, phase reports
 
 ## Run the backend locally (Windows PowerShell)
 
-Needs Python 3.12, PostgreSQL 16 and Redis (on Windows: Memurai or Redis in WSL). Docker is **not** required for local development.
+Needs Python 3.12 and PostgreSQL 16. Redis is optional (rate limits use PostgreSQL without it). Docker is **not** required for local development.
 
 ```powershell
 cd apps\api
@@ -38,6 +38,10 @@ uvicorn app.main:app --reload --port 8800
 ```
 
 Open http://127.0.0.1:8800/api/health and http://127.0.0.1:8800/api/docs
+
+## Test version online
+
+See `docs/deploy-staging.md`.
 
 ## Run the web app locally
 

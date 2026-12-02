@@ -21,8 +21,16 @@ class Settings(BaseSettings):
     environment: Environment = "development"
     debug: bool = False
 
-    # Database (PostgreSQL only). Format: postgresql+psycopg://user:pass@host:5432/dbname
-    database_url: str = Field(..., min_length=1)
+    # Database (PostgreSQL only). The app's login: must NOT be able to skip Row-Level Security.
+    # Plain "postgresql://..." strings (as Neon/Render show them) are accepted.
+    database_url: str = ""
+    # Optional separate login used only for setup and migrations (e.g. Neon's owner role).
+    # If empty, migrations use DATABASE_URL.
+    migration_database_url: str = ""
+    # With MIGRATION_DATABASE_URL + APP_DB_PASSWORD (and no DATABASE_URL), the backend creates
+    # a restricted login "wmhq_app" itself (`python -m app.cli provision-db-role`) and uses it.
+    app_db_password: str = ""
+    app_db_role: str = Field("wmhq_app", pattern=r"^[a-z_][a-z0-9_]{2,40}$")
     database_pool_size: int = Field(5, ge=1, le=50)
 
     # Used later for signing sessions/tokens. Must be long and random outside development.
@@ -45,8 +53,8 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     email_file_path: str = "sent-emails.jsonl"
 
-    # Redis (rate limits now; Celery queues later).
-    redis_url: str = "redis://localhost:6379/0"
+    # Redis (optional). Empty = rate limits are kept in PostgreSQL instead.
+    redis_url: str = ""
 
     # Login sessions.
     session_cookie_name: str = "wmhq_session"
@@ -76,8 +84,17 @@ class Settings(BaseSettings):
             raise ValueError(
                 "DATA_ENCRYPTION_KEY must be 32 random bytes, base64-encoded"
             ) from None
-        if not self.database_url.startswith("postgresql"):
-            raise ValueError("DATABASE_URL must be a PostgreSQL URL")
+        if self.migration_database_url:
+            self.migration_database_url = normalise_database_url(self.migration_database_url)
+        if not self.database_url and self.migration_database_url and self.app_db_password:
+            if len(self.app_db_password) < 24:
+                raise ValueError("APP_DB_PASSWORD must be at least 24 characters")
+            self.database_url = app_role_url(
+                self.migration_database_url, self.app_db_password, self.app_db_role
+            )
+        if not self.database_url:
+            raise ValueError("Set DATABASE_URL (or MIGRATION_DATABASE_URL + APP_DB_PASSWORD)")
+        self.database_url = normalise_database_url(self.database_url)
         if self.environment in ("staging", "production"):
             if len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must be at least 32 characters in staging/production")
@@ -95,6 +112,22 @@ class Settings(BaseSettings):
             if "example.com" in self.email_from:
                 raise ValueError("Set EMAIL_FROM to your real sending address")
         return self
+
+
+def app_role_url(owner_url: str, password: str, role: str = "wmhq_app") -> str:
+    """Same server and database as the owner login, but as the restricted app login."""
+    from sqlalchemy.engine import make_url
+
+    url = make_url(normalise_database_url(owner_url)).set(username=role, password=password)
+    return url.render_as_string(hide_password=False)
+
+
+def normalise_database_url(url: str) -> str:
+    """Accept postgres:// and postgresql:// and use the psycopg 3 driver."""
+    for prefix in ("postgresql+psycopg://", "postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix) :]
+    raise ValueError("DATABASE_URL must be a PostgreSQL URL")
 
 
 @lru_cache

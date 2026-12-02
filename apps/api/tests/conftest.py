@@ -71,10 +71,10 @@ def make_user(db):
 
 
 @pytest.fixture(autouse=True)
-def clean_redis():
-    from app.core.rate_limit import get_redis
+def clean_rate_limits(migrated_engine):
+    from app.core.rate_limit import clear_all
 
-    get_redis().flushdb()
+    clear_all()
     yield
 
 

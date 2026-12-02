@@ -3,6 +3,8 @@
 Run locally:  uvicorn app.main:app --reload --port 8800
 """
 
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -14,10 +16,22 @@ from app.modules.platform.router import admin_router, customer_router
 from app.modules.team.router import router as team_router
 
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    settings = get_settings()
+    if settings.environment in ("staging", "production"):
+        from app.core.database import check_role_is_restricted, get_engine
+
+        # Refuse to start rather than run without tenant isolation.
+        check_role_is_restricted(get_engine())
+    yield
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
     is_prod = settings.environment == "production"
     app = FastAPI(
+        lifespan=lifespan,
         title=settings.app_name,
         version="0.1.0",
         # Interactive API docs are off in production.
