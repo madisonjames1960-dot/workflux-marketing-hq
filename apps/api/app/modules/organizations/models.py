@@ -5,12 +5,14 @@ Every table here except `permissions` is protected by PostgreSQL Row-Level Secur
 """
 
 import uuid
+from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     ForeignKey,
     Index,
+    Numeric,
     String,
     UniqueConstraint,
     text,
@@ -37,6 +39,8 @@ class Organization(UUIDPrimaryKey, Timestamps, Base):
     slug: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
     kind: Mapped[str] = mapped_column(String(20), nullable=False, server_default="business")
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="active")
+    # Set by a platform admin; empty means the platform default (AI_DEFAULT_MONTHLY_BUDGET_USD).
+    ai_monthly_budget_usd: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
 
 
 class Workspace(UUIDPrimaryKey, Timestamps, Base):

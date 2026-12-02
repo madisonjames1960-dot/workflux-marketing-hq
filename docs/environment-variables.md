@@ -22,6 +22,10 @@ Each environment (development, staging, production) has its own values. Real val
 | `EMAIL_FROM` | Yes (prod) | `Workflux Marketing HQ <no-reply@workfluxhq.site>` | Sender. Its domain must be verified in Resend |
 | `EMAIL_FILE_PATH` | No | `sent-emails.jsonl` | Only for `EMAIL_BACKEND=file` |
 | `REDIS_URL` | No | `redis://localhost:6379/0` | Empty = rate limits stored in PostgreSQL. Needed later for background workers |
+| `AI_REQUEST_TIMEOUT_SECONDS` | No | `60` | Longest wait for one AI answer (5–600) |
+| `AI_MAX_RETRIES` | No | `2` | Extra tries after a rate limit, outage or timeout (0–5) |
+| `AI_DEFAULT_MONTHLY_BUDGET_USD` | No | `5.00` | AI spend per customer per month, unless a platform admin sets their own figure |
+| `AI_PRACTICE_PROVIDER` | No | `auto` | `auto` = labelled practice answers allowed everywhere except production, until a real provider is set up. `on` / `off` to force |
 | `SESSION_COOKIE_NAME` | No | `wmhq_session` | |
 | `SESSION_IDLE_HOURS` | No | `168` | Sign out after this long with no activity (1–720) |
 | `SESSION_ABSOLUTE_DAYS` | No | `30` | Sign out after this long regardless (1–90) |
@@ -56,3 +60,7 @@ New variables (AI providers, payments, storage, email) will be added here in the
 | `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | (secret) | R2 API token limited to this one bucket, Object Read & Write. |
 | `STORAGE_LOCAL_PATH` | `uploads` | Only for `local`. |
 | `MAX_UPLOAD_MB` | `15` | 1–100. |
+
+AI provider keys (Anthropic, OpenAI, Ollama) are not environment variables. A platform
+superadmin adds them in the admin area (`/api/admin/ai/providers`); they are stored
+encrypted with `DATA_ENCRYPTION_KEY` and never shown again.

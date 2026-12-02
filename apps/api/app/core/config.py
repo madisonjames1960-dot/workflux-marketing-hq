@@ -5,6 +5,7 @@ Nothing secret is hardcoded here.
 """
 
 import base64
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
@@ -70,6 +71,16 @@ class Settings(BaseSettings):
     # Redis (optional). Empty = rate limits are kept in PostgreSQL instead.
     redis_url: str = ""
 
+    # --- AI (Phase 3) ---
+    # Provider keys are NOT settings: the platform admin stores them (encrypted) in the database.
+    ai_request_timeout_seconds: int = Field(60, ge=5, le=600)
+    ai_max_retries: int = Field(2, ge=0, le=5)
+    # Monthly AI spend allowed per customer unless the platform admin sets their own figure.
+    ai_default_monthly_budget_usd: Decimal = Field(Decimal("5.00"), ge=0, le=100000)
+    # Practice provider: fixed, clearly labelled answers for building and testing without a key.
+    # "auto" = allowed everywhere except production.
+    ai_practice_provider: Literal["auto", "on", "off"] = "auto"
+
     # Login sessions.
     session_cookie_name: str = "wmhq_session"
     session_idle_hours: int = Field(24 * 7, ge=1, le=24 * 30)
@@ -84,6 +95,12 @@ class Settings(BaseSettings):
     def cookie_secure(self) -> bool:
         # HTTPS-only cookies everywhere except local development and tests.
         return self.environment in ("staging", "production")
+
+    @property
+    def ai_practice_allowed(self) -> bool:
+        if self.ai_practice_provider == "auto":
+            return self.environment != "production"
+        return self.ai_practice_provider == "on"
 
     @property
     def cors_origin_list(self) -> list[str]:

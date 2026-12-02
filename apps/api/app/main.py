@@ -8,6 +8,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.ai.admin import budget_router as ai_budget_router
+from app.ai.admin import router as ai_admin_router
 from app.core.config import get_settings
 from app.modules.business.router import router as business_router
 from app.modules.health.router import router as health_router
@@ -72,6 +74,8 @@ def create_app() -> FastAPI:
     app.include_router(customer_router)
     app.include_router(business_router)
     app.include_router(library_router)
+    app.include_router(ai_admin_router)
+    app.include_router(ai_budget_router)
     return app
 
 
