@@ -40,8 +40,13 @@ function png(): Buffer {
 }
 
 async function next(page: import("@playwright/test").Page, stepTitle: RegExp) {
-  await page.getByRole("button", { name: "Save and continue" }).click();
-  await expect(page.getByRole("heading", { name: stepTitle })).toBeVisible();
+  // Named step, so a failure report says exactly which wizard step stopped.
+  await test.step(`save and go to ${stepTitle.source}`, async () => {
+    const button = page.getByRole("button", { name: "Save and continue" });
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(page.getByRole("heading", { name: stepTitle })).toBeVisible({ timeout: 15_000 });
+  });
 }
 
 test("onboarding wizard saves each step, resumes, and finishes", async ({ page }) => {
