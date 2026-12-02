@@ -136,3 +136,20 @@ def test_production_needs_s3_storage():
         make(environment="staging", **(PROD_EMAIL | {"storage_backend": "memory"}))
     staging_local = make(environment="staging", **(PROD_EMAIL | {"storage_backend": "local"}))
     assert staging_local.storage_ready is False
+
+
+def test_settings_errors_never_show_secret_values():
+    with pytest.raises(ValidationError) as err:
+        make(
+            environment="production",
+            **(
+                PROD_EMAIL
+                | {"s3_endpoint_url": "http://x.example", "s3_secret_access_key": "TOPSECRET123"}
+            ),
+        )
+    assert "TOPSECRET123" not in str(err.value)
+
+
+def test_endpoint_without_https_is_completed():
+    s = make(**(PROD_EMAIL | {"s3_endpoint_url": "s3.us-west-004.backblazeb2.com/"}))
+    assert s.s3_endpoint_url == "https://s3.us-west-004.backblazeb2.com"

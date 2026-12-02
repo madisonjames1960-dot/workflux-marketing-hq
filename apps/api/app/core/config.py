@@ -15,7 +15,10 @@ Environment = Literal["development", "test", "staging", "production"]
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # hide_input_in_errors: a settings error must never print the values (they hold secrets).
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True
+    )
 
     app_name: str = "Workflux Marketing HQ"
     environment: Environment = "development"
@@ -126,6 +129,9 @@ class Settings(BaseSettings):
                 raise ValueError("STORAGE_BACKEND=memory is for tests only")
             if self.environment == "production" and self.storage_backend != "s3":
                 raise ValueError("Production must store uploads in S3/R2: STORAGE_BACKEND=s3")
+        self.s3_endpoint_url = self.s3_endpoint_url.strip().rstrip("/")
+        if self.s3_endpoint_url and "://" not in self.s3_endpoint_url:
+            self.s3_endpoint_url = "https://" + self.s3_endpoint_url  # pasted without https://
         if self.storage_backend == "s3":
             missing = [
                 n
