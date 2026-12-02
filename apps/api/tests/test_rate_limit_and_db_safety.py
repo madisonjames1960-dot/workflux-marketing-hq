@@ -111,6 +111,11 @@ def test_staging_app_refuses_to_start_with_unsafe_login(monkeypatch):
     monkeypatch.setenv("RESEND_API_KEY", "re_test_not_real")
     monkeypatch.setenv("EMAIL_FROM", "Workflux Marketing HQ <no-reply@workfluxhq.site>")
     monkeypatch.setenv("APP_BASE_URL", "https://staging.example.org")
+    monkeypatch.setenv("STORAGE_BACKEND", "s3")
+    monkeypatch.setenv("S3_BUCKET", "b")
+    monkeypatch.setenv("S3_ENDPOINT_URL", "https://acc.r2.cloudflarestorage.com")
+    monkeypatch.setenv("S3_ACCESS_KEY_ID", "k")
+    monkeypatch.setenv("S3_SECRET_ACCESS_KEY", "s")
     config.get_settings.cache_clear()
     try:
         with pytest.raises(UnsafeDatabaseRole):

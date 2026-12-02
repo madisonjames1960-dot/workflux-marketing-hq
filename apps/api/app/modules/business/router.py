@@ -68,7 +68,10 @@ def update_brand_profile(
     tenant: TenantContext = Depends(require_permission("brand.manage")),
     db: Session = Depends(get_db),
 ) -> dict:
-    out = service.update_brand(db, tenant, body)
+    try:
+        out = service.update_brand(db, tenant, body)
+    except service.ProfileError as exc:
+        raise _fail(db, exc) from exc
     db.commit()
     return out
 

@@ -2,6 +2,7 @@
 only the fields sent are changed, so the onboarding wizard can save one step at a time."""
 
 import re
+import uuid
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -153,6 +154,7 @@ class BrandProfileUpdate(_Strict):
     words_to_avoid: list[Text(60, 1)] | None = Field(None, max_length=30)
     colours: list[Colour] | None = Field(None, max_length=10)
     fonts: list[Font] | None = Field(None, max_length=4)
+    logo_asset_id: uuid.UUID | None = None
 
     @field_validator("tone_traits")
     @classmethod

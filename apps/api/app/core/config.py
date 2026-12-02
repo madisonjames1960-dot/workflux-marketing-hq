@@ -53,6 +53,17 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     email_file_path: str = "sent-emails.jsonl"
 
+    # File storage for uploads. "s3" = any S3-compatible store (Cloudflare R2 on staging and
+    # production); "local" = a folder (development only); "memory" = tests only.
+    storage_backend: Literal["s3", "local", "memory"] = "local"
+    storage_local_path: str = "uploads"
+    s3_bucket: str = ""
+    s3_endpoint_url: str = ""
+    s3_region: str = "auto"
+    s3_access_key_id: str = ""
+    s3_secret_access_key: str = ""
+    max_upload_mb: int = Field(15, ge=1, le=100)
+
     # Redis (optional). Empty = rate limits are kept in PostgreSQL instead.
     redis_url: str = ""
 
@@ -111,7 +122,39 @@ class Settings(BaseSettings):
                 raise ValueError("APP_BASE_URL must start with https:// in staging/production")
             if "example.com" in self.email_from:
                 raise ValueError("Set EMAIL_FROM to your real sending address")
+            if self.storage_backend == "memory":
+                raise ValueError("STORAGE_BACKEND=memory is for tests only")
+            if self.environment == "production" and self.storage_backend != "s3":
+                raise ValueError("Production must store uploads in S3/R2: STORAGE_BACKEND=s3")
+        if self.storage_backend == "s3":
+            missing = [
+                n
+                for n in (
+                    "s3_bucket",
+                    "s3_endpoint_url",
+                    "s3_access_key_id",
+                    "s3_secret_access_key",
+                )
+                if not getattr(self, n)
+            ]
+            if missing:
+                raise ValueError(
+                    "STORAGE_BACKEND=s3 needs: " + ", ".join(m.upper() for m in missing)
+                )
+            if not self.s3_endpoint_url.startswith("https://") and self.environment in (
+                "staging",
+                "production",
+            ):
+                raise ValueError("S3_ENDPOINT_URL must start with https://")
         return self
+
+    @property
+    def storage_ready(self) -> bool:
+        """Local folders are wiped on every restart of a hosted server, so outside development
+        and tests uploads are refused until real storage is set up (no silent data loss)."""
+        if self.storage_backend == "s3":
+            return True
+        return self.environment in ("development", "test")
 
 
 def app_role_url(owner_url: str, password: str, role: str = "wmhq_app") -> str:

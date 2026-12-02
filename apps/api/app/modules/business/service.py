@@ -48,6 +48,7 @@ BRAND_FIELDS = [
     "words_to_avoid",
     "colours",
     "fonts",
+    "logo_asset_id",
 ]
 
 
@@ -240,10 +241,23 @@ def brand_view(db: Session, tenant: TenantContext) -> dict:
     row = _get(db, BrandProfile, tenant)
     data = _empty(BrandProfile) if row is None else {f: getattr(row, f) for f in BRAND_FIELDS}
     data["logo_asset_id"] = row.logo_asset_id if row else None
+    data["logo_url"] = (
+        f"/api/brand-assets/{data['logo_asset_id']}/file" if data["logo_asset_id"] else None
+    )
     return data
 
 
 def update_brand(db: Session, tenant: TenantContext, update: BrandProfileUpdate) -> dict:
+    if update.logo_asset_id is not None:
+        from app.modules.library.models import BrandAsset
+
+        asset = db.get(BrandAsset, update.logo_asset_id)
+        if (
+            asset is None
+            or asset.workspace_id != tenant.workspace.id
+            or not asset.content_type.startswith("image/")
+        ):
+            raise ProfileError("Choose an image uploaded to this workspace as the logo")
     row = _get_or_create(db, BrandProfile, tenant)
     _apply(db, row, update, BRAND_FIELDS, tenant, "brand_profile.updated")
     return brand_view(db, tenant)

@@ -12,6 +12,11 @@ PROD_EMAIL = {
     "resend_api_key": "re_test_not_real",
     "email_from": "Workflux Marketing HQ <no-reply@workfluxhq.site>",
     "app_base_url": "https://app.workfluxhq.site",
+    "storage_backend": "s3",
+    "s3_bucket": "b",
+    "s3_endpoint_url": "https://acc.r2.cloudflarestorage.com",
+    "s3_access_key_id": "k",
+    "s3_secret_access_key": "s",
 }
 
 
@@ -63,6 +68,11 @@ def test_production_hides_api_docs(monkeypatch):
     monkeypatch.setenv("RESEND_API_KEY", "re_test_not_real")
     monkeypatch.setenv("EMAIL_FROM", "Workflux Marketing HQ <no-reply@workfluxhq.site>")
     monkeypatch.setenv("APP_BASE_URL", "https://app.workfluxhq.site")
+    monkeypatch.setenv("STORAGE_BACKEND", "s3")
+    monkeypatch.setenv("S3_BUCKET", "b")
+    monkeypatch.setenv("S3_ENDPOINT_URL", "https://acc.r2.cloudflarestorage.com")
+    monkeypatch.setenv("S3_ACCESS_KEY_ID", "k")
+    monkeypatch.setenv("S3_SECRET_ACCESS_KEY", "s")
     config.get_settings.cache_clear()
     try:
         app = create_app()
@@ -95,3 +105,34 @@ def test_production_refuses_missing_or_unsafe_email_settings(field, value):
 def test_bad_encryption_key_refused():
     with pytest.raises(ValidationError):
         make(data_encryption_key="bm90LTMyLWJ5dGVzLWxvbmctYXQtYWxsLW5vcGUtbm9wZQ==")
+
+
+def test_storage_rules(monkeypatch):
+    from app.core.config import Settings
+
+    base = {
+        "database_url": "postgresql://u:p@h/d",
+        "secret_key": "s" * 40,
+        "data_encryption_key": "dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nLSEhISE=",
+    }
+    assert Settings(**base, environment="development").storage_ready is True
+    with pytest.raises(ValueError, match="S3_BUCKET"):
+        Settings(**base, storage_backend="s3")
+    ok = Settings(
+        **base,
+        storage_backend="s3",
+        s3_bucket="b",
+        s3_endpoint_url="https://x.r2.cloudflarestorage.com",
+        s3_access_key_id="k",
+        s3_secret_access_key="s",
+    )
+    assert ok.storage_ready is True
+
+
+def test_production_needs_s3_storage():
+    with pytest.raises(ValueError, match="STORAGE_BACKEND=s3"):
+        make(environment="production", **(PROD_EMAIL | {"storage_backend": "local"}))
+    with pytest.raises(ValueError, match="tests only"):
+        make(environment="staging", **(PROD_EMAIL | {"storage_backend": "memory"}))
+    staging_local = make(environment="staging", **(PROD_EMAIL | {"storage_backend": "local"}))
+    assert staging_local.storage_ready is False

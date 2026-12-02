@@ -5,6 +5,7 @@ from app.modules.audit.models import AuditEvent
 from app.modules.business.models import BrandProfile, BusinessProfile
 from app.modules.email.models import EmailLog
 from app.modules.identity.models import EmailToken, MfaRecoveryCode, User, UserMfa, UserSession
+from app.modules.library.models import BrandAsset, KnowledgeChunk, KnowledgeDocument
 from app.modules.organizations.models import (
     Membership,
     Organization,
@@ -18,6 +19,9 @@ from app.modules.team.models import Invitation
 
 __all__ = [
     "AuditEvent",
+    "BrandAsset",
+    "KnowledgeChunk",
+    "KnowledgeDocument",
     "BrandProfile",
     "BusinessProfile",
     "EmailLog",

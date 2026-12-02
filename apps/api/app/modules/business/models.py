@@ -70,4 +70,6 @@ class BrandProfile(UUIDPrimaryKey, Timestamps, _WorkspaceScoped, Base):
     words_to_avoid: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     colours: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
     fonts: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
-    logo_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    logo_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("brand_assets.id", ondelete="SET NULL")
+    )

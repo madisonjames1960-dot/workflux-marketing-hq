@@ -44,3 +44,15 @@ python -c "import base64, os; print(base64.b64encode(os.urandom(32)).decode())"
 ```
 
 New variables (AI providers, payments, storage, email) will be added here in the phase that introduces them.
+
+## File storage (Phase 2.2)
+
+| Variable | Example | Notes |
+|---|---|---|
+| `STORAGE_BACKEND` | `s3` | `s3` (Cloudflare R2 / any S3), `local` (development only), `memory` (tests only). Production refuses anything but `s3`. On staging with `local`, uploads are refused with a clear message (hosted disks are wiped on restart). |
+| `S3_BUCKET` | `marketing-hq-staging` | |
+| `S3_ENDPOINT_URL` | `https://<account>.r2.cloudflarestorage.com` | Must be https on staging/production. |
+| `S3_REGION` | `auto` | R2 uses `auto`. |
+| `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | (secret) | R2 API token limited to this one bucket, Object Read & Write. |
+| `STORAGE_LOCAL_PATH` | `uploads` | Only for `local`. |
+| `MAX_UPLOAD_MB` | `15` | 1–100. |
