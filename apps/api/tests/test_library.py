@@ -385,3 +385,17 @@ def test_local_storage_cannot_escape_its_folder(tmp_path):
     assert st.get("org/x/a.txt") == b"ok"
     with pytest.raises(StorageError):
         st.put("../../evil.txt", b"x", "text/plain")
+
+
+def test_storage_self_check():
+    from app.core.storage import MemoryStorage, self_check
+
+    assert self_check(MemoryStorage()) == "ok"
+
+    class Broken(MemoryStorage):
+        def put(self, key, data, content_type):
+            from app.core.storage import StorageError
+
+            raise StorageError("upload to storage failed: AccessDenied")
+
+    assert self_check(Broken()) == "upload to storage failed: AccessDenied"

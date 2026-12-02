@@ -26,6 +26,22 @@ async def lifespan(app: FastAPI):
 
         # Refuse to start rather than run without tenant isolation.
         check_role_is_restricted(get_engine())
+    if settings.storage_backend == "s3":
+        # Checked in the background so a slow storage service never delays startup.
+        import asyncio
+        import logging
+
+        from app.core.storage import self_check
+
+        async def _check() -> None:
+            result = await asyncio.to_thread(self_check)
+            log = logging.getLogger("uvicorn.error")
+            if result == "ok":
+                log.info("storage check: ok (bucket %s)", settings.s3_bucket)
+            else:
+                log.error("storage check FAILED: %s", result)
+
+        asyncio.get_running_loop().create_task(_check())
     yield
 
 

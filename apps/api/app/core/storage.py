@@ -124,3 +124,22 @@ def get_storage() -> Storage:
     if s.storage_backend == "memory":
         return MemoryStorage()
     return LocalStorage(s.storage_local_path)
+
+
+def self_check(storage: Storage | None = None) -> str:
+    """Write, read back and delete a tiny test file. Returns 'ok' or a short reason.
+    Never includes keys or secrets in the message."""
+    import uuid as _uuid
+
+    st = storage or get_storage()
+    key = f"_healthcheck/{_uuid.uuid4().hex}.txt"
+    try:
+        st.put(key, b"ok", "text/plain")
+        if st.get(key) != b"ok":
+            return "read-back did not match"
+        st.delete(key)
+        return "ok"
+    except StorageError as exc:
+        return str(exc)
+    except Exception as exc:  # bad settings, network, etc.
+        return f"{type(exc).__name__}"
