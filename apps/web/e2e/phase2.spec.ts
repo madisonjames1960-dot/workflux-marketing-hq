@@ -44,14 +44,6 @@ async function next(page: import("@playwright/test").Page, stepTitle: RegExp) {
   await test.step(`save and go to ${stepTitle.source}`, async () => {
     const button = page.getByRole("button", { name: "Save and continue" });
     await expect(button).toBeEnabled();
-    if (process.env.E2E_DEBUG_LAYOUT) {
-      for (let i = 0; i < 5; i++) {
-        const box = await button.boundingBox();
-        const info = await page.evaluate(() => ({ y: window.scrollY, h: document.documentElement.scrollHeight, vh: window.innerHeight, w: document.documentElement.scrollWidth }));
-        console.log("LAYOUT", i, JSON.stringify(box), JSON.stringify(info));
-        await page.waitForTimeout(200);
-      }
-    }
     await button.click();
     await expect(page.getByRole("heading", { name: stepTitle })).toBeVisible({ timeout: 15_000 });
   });
@@ -66,6 +58,8 @@ test("onboarding wizard saves each step, resumes, and finishes", async ({ page }
   await page.getByLabel("Business name").fill("Mama Put Kitchen");
   await page.getByLabel("Industry").selectOption("food_restaurants");
   await page.getByLabel("What does your business do?").fill("Home-style Nigerian food in Ibadan.");
+  // Long dropdown options must not make the page wider than a phone screen.
+  await expectNoSidewaysScroll(page);
   await next(page, /Step 2 of 8/);
   await page.getByLabel("Where are you based?").fill("Ibadan, Nigeria");
   await page.getByLabel("Where do you sell?").fill("Lagos");

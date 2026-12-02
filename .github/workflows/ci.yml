@@ -100,7 +100,6 @@ jobs:
       STORAGE_LOCAL_PATH: /tmp/wmhq-e2e-uploads
       # Browser tests sign up many accounts from one address.
       REGISTER_LIMIT_PER_IP_HOUR: "500"
-      E2E_DEBUG_LAYOUT: "1"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v5

@@ -47,7 +47,7 @@ export function SelectField({
       <select
         id={id}
         {...rest}
-        className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-ink sm:text-sm"
+        className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-ink sm:text-sm"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
