@@ -12,7 +12,7 @@ export const NAV: NavItem[] = [
   { label: "Campaigns", phase: 5 },
   { label: "Social Media", phase: 7 },
   { label: "Leads and CRM", phase: 7 },
-  { label: "Brand Centre", phase: 2 },
+  { label: "Brand Centre", href: "/brand" },
   { label: "Analytics and Reports", phase: 8 },
   { label: "Approvals", phase: 5 },
   { label: "Tasks", phase: 4 },
@@ -21,6 +21,7 @@ export const NAV: NavItem[] = [
 ];
 
 export const SETTINGS_NAV: NavItem[] = [
+  { label: "Business profile", href: "/onboarding" },
   { label: "Team", href: "/team" },
   { label: "Security", href: "/settings/security" },
 ];

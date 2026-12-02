@@ -96,6 +96,10 @@ jobs:
       EMAIL_FILE_PATH: /tmp/wmhq-e2e-emails.jsonl
       E2E_EMAIL_FILE: /tmp/wmhq-e2e-emails.jsonl
       APP_BASE_URL: http://127.0.0.1:3100
+      STORAGE_BACKEND: local
+      STORAGE_LOCAL_PATH: /tmp/wmhq-e2e-uploads
+      # Browser tests sign up many accounts from one address.
+      REGISTER_LIMIT_PER_IP_HOUR: "500"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v5

@@ -8,6 +8,7 @@ import { Logo } from "@/components/ui/Logo";
 import { ApiError } from "@/lib/api";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { api, type Session } from "@/lib/api";
+import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { NAV, SETTINGS_NAV, type NavItem } from "@/lib/nav";
 import { homeFor, useSession } from "@/lib/session";
 
@@ -97,6 +98,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [workspaceKey, setWorkspaceKey] = useState("");
 
   useEffect(() => {
     if (loading) return;
@@ -180,8 +182,15 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             Sign out
           </button>
         </header>
+        {current?.kind === "agency" && (
+          <WorkspaceSwitcher
+            key={session.current_organization_id}
+            canManage={current.role === "owner" || current.role === "admin"}
+            onSwitched={setWorkspaceKey}
+          />
+        )}
         {!session.user.email_verified && <VerifyBanner email={session.user.email} />}
-        <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
+        <main key={`${session.current_organization_id}-${workspaceKey}`} id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           {children}
         </main>
       </div>

@@ -63,8 +63,34 @@ function labelFor(field: string): string {
     organization_name: "Organisation name",
     name: "Name",
     code: "Code",
+    business_name: "Business name",
+    website: "Website",
+    description: "Description",
+    hex: "Colour code",
+    monthly_budget: "Budget",
+    tagline: "Tagline",
+    title: "Title",
+    content: "Text",
   };
   return labels[field] ?? field;
+}
+
+/** Upload a file (multipart form). The browser sets the content type and boundary. */
+export async function upload<T>(path: string, form: FormData): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  let response: Response;
+  try {
+    response = await fetch(path, { method: "POST", headers, credentials: "same-origin", body: form });
+  } catch {
+    throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
+  }
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    if (response.status === 413) throw new ApiError(413, "This file is too big.");
+    throw new ApiError(response.status, messageFrom(body, response.status));
+  }
+  return body as T;
 }
 
 export async function api<T>(
