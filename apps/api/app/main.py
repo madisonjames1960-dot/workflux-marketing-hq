@@ -9,6 +9,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.modules.ai.router import router as ai_router
 from app.modules.business.router import router as business_router
 from app.modules.health.router import router as health_router
 from app.modules.identity.router import router as auth_router
@@ -42,7 +43,28 @@ async def lifespan(app: FastAPI):
                 log.error("storage check FAILED: %s", result)
 
         asyncio.get_running_loop().create_task(_check())
+    if settings.environment in ("staging", "production"):
+        import asyncio
+        import logging
+
+        from app.modules.ai.gateway import startup_check
+
+        async def _ai_check() -> None:
+            result = await asyncio.to_thread(startup_check)
+            logging.getLogger("uvicorn.error").info("ai check: %s", result)
+
+        asyncio.get_running_loop().create_task(_ai_check())
+    worker = None
+    if settings.run_ai_worker:
+        from app.core.database import session_factory
+        from app.modules.ai import tasks as _tasks  # noqa: F401  (registers job handlers)
+        from app.modules.ai.jobs import Worker
+
+        worker = Worker(session_factory())
+        worker.start()
     yield
+    if worker:
+        worker.stop()
 
 
 def create_app() -> FastAPI:
@@ -72,6 +94,7 @@ def create_app() -> FastAPI:
     app.include_router(customer_router)
     app.include_router(business_router)
     app.include_router(library_router)
+    app.include_router(ai_router)
     return app
 
 

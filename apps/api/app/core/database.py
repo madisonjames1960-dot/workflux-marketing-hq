@@ -44,6 +44,13 @@ def get_engine() -> Engine:
     return _engine
 
 
+def session_factory() -> sessionmaker[Session]:
+    get_engine()
+    if _session_factory is None:
+        raise RuntimeError("Database session factory was not initialised")
+    return _session_factory
+
+
 def get_db() -> Iterator[Session]:
     """FastAPI dependency: one session per request, always closed."""
     get_engine()

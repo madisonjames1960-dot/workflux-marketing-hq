@@ -22,6 +22,8 @@ os.environ.setdefault("DATA_ENCRYPTION_KEY", "dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb2
 # Redis database 15 is reserved for tests and wiped before each test.
 os.environ["EMAIL_BACKEND"] = "memory"
 os.environ["STORAGE_BACKEND"] = "memory"
+os.environ["AI_PROVIDER"] = "none"
+os.environ.pop("GEMINI_API_KEY", None)
 os.environ["APP_BASE_URL"] = "http://testserver-web"
 os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://localhost:6379/15")
 

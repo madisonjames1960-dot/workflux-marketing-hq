@@ -67,6 +67,21 @@ class Settings(BaseSettings):
     s3_secret_access_key: str = ""
     max_upload_mb: int = Field(15, ge=1, le=100)
 
+    # AI. One provider is chosen on purpose; if it fails, the request fails (no silent switch
+    # to another provider). "none" turns AI features off with a clear message.
+    # "auto" = the one provider whose key is set (Gemini today), otherwise "none".
+    ai_provider: Literal["auto", "gemini", "none"] = "auto"
+    gemini_api_key: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta"
+    ai_model_fast: str = "gemini-3.5-flash-lite"
+    ai_model_quality: str = "gemini-3.5-flash"
+    ai_timeout_seconds: int = Field(60, ge=5, le=300)
+    # Per organisation per calendar month (input + output tokens). Billing plans set this later.
+    ai_monthly_token_limit: int = Field(2_000_000, ge=0)
+    # Run the background AI worker inside the web process (free staging plan). Production
+    # can turn this off and run `python -m app.cli ai-worker` as a separate service.
+    run_ai_worker: bool = False
+
     # Redis (optional). Empty = rate limits are kept in PostgreSQL instead.
     redis_url: str = ""
 
@@ -132,6 +147,11 @@ class Settings(BaseSettings):
         self.s3_endpoint_url = self.s3_endpoint_url.strip().rstrip("/")
         if self.s3_endpoint_url and "://" not in self.s3_endpoint_url:
             self.s3_endpoint_url = "https://" + self.s3_endpoint_url  # pasted without https://
+        if self.ai_provider == "auto":
+            self.ai_provider = "gemini" if self.gemini_api_key.strip() else "none"
+        self.gemini_api_key = self.gemini_api_key.strip()
+        if self.ai_provider == "gemini" and not self.gemini_api_key:
+            raise ValueError("AI_PROVIDER=gemini needs GEMINI_API_KEY")
         if self.storage_backend == "s3":
             missing = [
                 n
