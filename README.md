@@ -70,3 +70,6 @@ Tests use a real PostgreSQL test database, never the development or production o
 
 Web: `npm run typecheck`, `npm test` (unit), and `npx playwright test` (real browser,
 see `apps/web/e2e/README.md`).
+
+## Brand Protection
+Bayo, the Digital Supervisor, checks daily for look-alike domains, certificates with the brand name and cloned pages. See `docs/phase-reports/brand-protection.md`.
