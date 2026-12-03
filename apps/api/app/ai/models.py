@@ -14,6 +14,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
@@ -127,6 +128,13 @@ class AIJob(UUIDPrimaryKey, Timestamps, Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     kind: Mapped[str] = mapped_column(String(60), nullable=False)
+    # For AI employee work: who did it and which task (filters the "AI Team" pages).
+    employee: Mapped[str | None] = mapped_column(String(40))
+    task_type: Mapped[str | None] = mapped_column(String(60))
+    # Work handed out by the Marketing Director points to the Director's plan.
+    parent_job_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ai_jobs.id", ondelete="SET NULL"), index=True
+    )
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="queued")
     input: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     output: Mapped[dict | None] = mapped_column(JSONB)
@@ -152,3 +160,24 @@ class AIJobQueue(Base):
     )
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+
+class AIEmployeeSetting(Timestamps, Base):
+    """Per workspace: an AI employee switched on/off, plus the owner's extra instructions.
+    No row = on, with no extra instructions. Tenant data (RLS)."""
+
+    __tablename__ = "ai_employee_settings"
+    __table_args__ = (UniqueConstraint("workspace_id", "employee", name="uq_ai_employee_ws"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), primary_key=True, server_default=func.gen_random_uuid()
+    )
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    employee: Mapped[str] = mapped_column(String(40), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    instructions: Mapped[str] = mapped_column(Text, nullable=False, default="")

@@ -4,16 +4,18 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.ai import gateway, jobs
+from app.ai import employees, gateway, jobs
 from app.ai import tasks as _tasks  # noqa: F401  (registers job handlers)
-from app.ai.models import AIJob, AIUsageRecord
+from app.ai import tasks as tasks_mod
+from app.ai.models import AIEmployeeSetting, AIJob, AIUsageRecord
 from app.core.database import get_db
 from app.core.deps import TenantContext, get_tenant, require_permission
+from app.modules.audit.service import record_event
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -28,6 +30,10 @@ class JobOut(BaseModel):
     attempts: int
     created_at: datetime
     finished_at: datetime | None
+    employee: str | None = None
+    task_type: str | None = None
+    parent_job_id: uuid.UUID | None = None
+    input: dict | None = None
 
 
 class BrandReviewIn(BaseModel):
@@ -122,12 +128,129 @@ def start_brand_review(
 
 @router.get("/jobs", response_model=list[JobOut])
 def list_jobs(
-    kind: Literal["brand_review"] | None = None,
+    kind: Literal["brand_review", "employee_task"] | None = None,
+    employee: str | None = Query(None, max_length=40),
+    parent: uuid.UUID | None = None,
+    limit: int = Query(30, ge=1, le=100),
     tenant: TenantContext = Depends(get_tenant),
     db: Session = Depends(get_db),
 ):
-    items = jobs.recent_jobs(db, tenant.workspace.id)
-    return [j for j in items if kind is None or j.kind == kind]
+    q = select(AIJob).where(AIJob.workspace_id == tenant.workspace.id)
+    if kind:
+        q = q.where(AIJob.kind == kind)
+    if employee:
+        q = q.where(AIJob.employee == employee)
+    if parent:
+        q = q.where(AIJob.parent_job_id == parent)
+    return list(db.scalars(q.order_by(AIJob.created_at.desc()).limit(limit)))
+
+
+# --- AI employees -----------------------------------------------------------------------
+
+MAX_ACTIVE_PER_WORKSPACE = 8
+
+
+class EmployeeSettingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool | None = None
+    instructions: str | None = Field(None, max_length=1000)
+
+
+class EmployeeTaskIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    task: str = Field(min_length=1, max_length=60)
+    inputs: dict = Field(default_factory=dict)
+
+
+@router.get("/employees")
+def list_employees(tenant: TenantContext = Depends(get_tenant), db: Session = Depends(get_db)):
+    settings = tasks_mod.employee_settings(db, tenant.workspace.id)
+    out = []
+    for e in employees.catalog():
+        row = settings.get(e["code"])
+        e["enabled"] = row is None or row.enabled
+        e["instructions"] = row.instructions if row else ""
+        out.append(e)
+    return out
+
+
+@router.patch("/employees/{code}")
+def update_employee(
+    code: str,
+    body: EmployeeSettingIn,
+    tenant: TenantContext = Depends(require_permission("brand.manage")),
+    db: Session = Depends(get_db),
+):
+    if code not in employees.BY_CODE:
+        raise HTTPException(404, "AI employee not found")
+    row = tasks_mod.employee_settings(db, tenant.workspace.id).get(code)
+    if row is None:
+        row = AIEmployeeSetting(
+            organization_id=tenant.organization.id,
+            workspace_id=tenant.workspace.id,
+            employee=code,
+            enabled=True,
+            instructions="",
+        )
+        db.add(row)
+    if body.enabled is not None:
+        row.enabled = body.enabled
+    if body.instructions is not None:
+        row.instructions = body.instructions.strip()
+    db.flush()
+    record_event(
+        db,
+        action="ai_employee.updated",
+        organization_id=tenant.organization.id,
+        actor_user_id=tenant.user.id,
+        target_type="ai_employee",
+        target_id=code,
+        details={"enabled": row.enabled, "has_instructions": bool(row.instructions)},
+    )
+    out = {"code": code, "enabled": row.enabled, "instructions": row.instructions}
+    db.commit()
+    return out
+
+
+@router.post("/employees/{code}/tasks", response_model=JobOut, status_code=202)
+def start_employee_task(
+    code: str,
+    body: EmployeeTaskIn,
+    tenant: TenantContext = Depends(require_permission("agents.run")),
+    db: Session = Depends(get_db),
+):
+    found = employees.find_task(code, body.task)
+    if not found:
+        raise HTTPException(404, "AI employee or task not found")
+    _, task = found
+    try:
+        inputs = employees.clean_inputs(task, body.inputs)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    row = tasks_mod.employee_settings(db, tenant.workspace.id).get(code)
+    if row is not None and not row.enabled:
+        raise HTTPException(409, "This AI employee is switched off for this workspace")
+    _require_ai(db)
+    active = db.scalar(
+        select(func.count())
+        .select_from(AIJob)
+        .where(AIJob.workspace_id == tenant.workspace.id, AIJob.status.in_(("queued", "running")))
+    )
+    if active >= MAX_ACTIVE_PER_WORKSPACE:
+        raise HTTPException(429, "Your AI team is busy. Wait for some tasks to finish.")
+    job = jobs.enqueue(
+        db,
+        organization_id=tenant.organization.id,
+        workspace_id=tenant.workspace.id,
+        user_id=tenant.user.id,
+        kind="employee_task",
+        payload={"employee": code, "task": body.task, "inputs": inputs},
+        employee=code,
+        task_type=body.task,
+    )
+    out = JobOut.model_validate(job)
+    db.commit()
+    return out
 
 
 def _job(db: Session, tenant: TenantContext, job_id: uuid.UUID) -> AIJob:

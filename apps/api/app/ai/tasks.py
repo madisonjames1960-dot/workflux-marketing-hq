@@ -93,3 +93,154 @@ the business profile. Reply with one JSON object only, with exactly these keys:
     review = _clean_review(parse_json_object(result.text))
     review["model"] = result.model
     return review
+
+
+# --- AI employees: one engine for every task --------------------------------------------
+
+MAX_DELEGATED = 5
+_MAX_STR, _MAX_LIST, _MAX_DEPTH = 12_000, 40, 4
+
+
+def _sanitise(value, depth: int = 0):
+    """Plain JSON only, with size limits, so a strange answer can never bloat or break
+    the pages that show it."""
+    if depth > _MAX_DEPTH:
+        return None
+    if isinstance(value, str):
+        return value.strip()[:_MAX_STR]
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, int | float):
+        return value
+    if isinstance(value, list):
+        return [_sanitise(v, depth + 1) for v in value[:_MAX_LIST]]
+    if isinstance(value, dict):
+        return {str(k)[:60]: _sanitise(v, depth + 1) for k, v in list(value.items())[:30]}
+    return str(value)[:_MAX_STR]
+
+
+def employee_settings(db: Session, workspace_id) -> dict:
+    from sqlalchemy import select
+
+    from app.ai.models import AIEmployeeSetting
+
+    rows = db.scalars(
+        select(AIEmployeeSetting).where(AIEmployeeSetting.workspace_id == workspace_id)
+    )
+    return {r.employee: r for r in rows}
+
+
+def _enabled(settings: dict, code: str) -> bool:
+    row = settings.get(code)
+    return row is None or row.enabled
+
+
+@handler("employee_task")
+def employee_task(db: Session, scope: Scope, payload: dict, user_id) -> dict:
+    from app.ai.employees import clean_inputs, find_task, task_codes_summary
+
+    found = find_task(str(payload.get("employee")), str(payload.get("task")))
+    if not found:
+        raise JobInputError("Unknown AI employee or task")
+    emp, task = found
+    try:
+        inputs = clean_inputs(task, payload.get("inputs") or {})
+    except ValueError as exc:
+        raise JobInputError(str(exc)) from None
+    settings = employee_settings(db, scope.workspace.id)
+    if not _enabled(settings, emp.code):
+        raise JobInputError(f"{emp.title} is switched off for this workspace")
+    extra = settings[emp.code].instructions if emp.code in settings else ""
+
+    system = (
+        BASE_RULES
+        + f"\n\nYour role: {emp.title} ({emp.name}). {emp.persona}\n"
+        + f"Task: {task.label}. {task.description}\n"
+        + "Reply with one JSON object only, with exactly these keys:\n"
+        + json.dumps(task.output, indent=2)
+    )
+    if emp.code == "director":
+        system += "\n\nSpecialists and the task codes they can do:\n" + task_codes_summary()
+    prompt = brand_context(db, scope, query=task.knowledge_query)
+    if extra:
+        prompt += "\n\n" + data_block("owner instructions", extra)
+    if inputs:
+        prompt += "\n\n" + data_block(
+            "this request", "\n".join(f"{k}: {v}" for k, v in inputs.items())
+        )
+    prompt += "\n\nReturn the JSON object now."
+
+    result = gateway.complete(
+        db,
+        gateway.CallContext(
+            purpose=f"{emp.code}.{task.code}",
+            organization_id=scope.organization.id,
+            workspace_id=scope.workspace.id,
+            user_id=user_id,
+            task_id=scope.task_id,
+        ),
+        ChatRequest(
+            messages=[Message("user", prompt)],
+            system=system,
+            max_output_tokens=task.max_output_tokens,
+            temperature=0.7,
+        ),
+        tier=task.tier,
+    )
+    raw = parse_json_object(result.text)
+    out = {k: _sanitise(raw.get(k)) for k in task.output}
+    if emp.code == "director" and payload.get("delegate", True):
+        out["delegated_tasks"] = _delegate(db, scope, user_id, out.get("delegated_tasks"), settings)
+    return out
+
+
+def _delegate(db: Session, scope: Scope, user_id, items, settings: dict) -> list[dict]:
+    """Turn the Director's suggested tasks into real queued jobs (drafts only, max 5,
+    one level deep). Tasks that need information only a person has are listed as
+    'needs your input' instead of being guessed."""
+    from app.ai import jobs as jobs_mod
+    from app.ai.employees import find_task
+
+    out: list[dict] = []
+    for item in (items or [])[:MAX_DELEGATED]:
+        if not isinstance(item, dict):
+            continue
+        emp_code, task_code = str(item.get("employee", "")), str(item.get("task", ""))
+        topic = str(item.get("topic") or "")[:200]
+        entry = {
+            "employee": emp_code,
+            "task": task_code,
+            "topic": topic,
+            "reason": str(item.get("reason") or "")[:300],
+        }
+        found = find_task(emp_code, task_code)
+        if not found or emp_code == "director":
+            out.append(entry | {"status": "skipped", "note": "Unknown task"})
+            continue
+        _, task = found
+        if not _enabled(settings, emp_code):
+            out.append(entry | {"status": "skipped", "note": "Employee is switched off"})
+            continue
+        names = {f.name for f in task.fields}
+        inputs = {}
+        for name in ("topic", "goal", "notes"):
+            if name in names and topic:
+                inputs[name] = topic
+                break
+        missing = [f.label for f in task.fields if f.required and f.name not in inputs]
+        if missing:
+            out.append(entry | {"status": "needs_input", "note": "Needs: " + ", ".join(missing)})
+            continue
+        job = jobs_mod.enqueue(
+            db,
+            organization_id=scope.organization.id,
+            workspace_id=scope.workspace.id,
+            user_id=user_id,
+            kind="employee_task",
+            payload={"employee": emp_code, "task": task_code, "inputs": inputs},
+            employee=emp_code,
+            task_type=task_code,
+            parent_job_id=scope.task_id,
+        )
+        out.append(entry | {"status": "queued", "job_id": str(job.id)})
+    return out

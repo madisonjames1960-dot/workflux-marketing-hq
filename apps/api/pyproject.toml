@@ -13,7 +13,7 @@ select = ["E", "F", "I", "B", "UP", "S"]
 ignore = ["B008"]  # FastAPI uses Depends() in default arguments
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106"]
+"tests/**" = ["S101", "S105", "S106", "F811"]  # F811: shared fixtures imported by name
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

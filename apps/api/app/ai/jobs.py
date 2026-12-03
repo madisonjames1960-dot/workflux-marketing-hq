@@ -62,7 +62,16 @@ def handler(kind: str):
 
 
 def enqueue(
-    db: Session, *, organization_id, workspace_id, user_id, kind: str, payload: dict
+    db: Session,
+    *,
+    organization_id,
+    workspace_id,
+    user_id,
+    kind: str,
+    payload: dict,
+    employee: str | None = None,
+    task_type: str | None = None,
+    parent_job_id=None,
 ) -> AIJob:
     if kind not in HANDLERS:
         raise ValueError(f"unknown job kind {kind}")
@@ -73,6 +82,9 @@ def enqueue(
         kind=kind,
         status="queued",
         input=payload,
+        employee=employee,
+        task_type=task_type,
+        parent_job_id=parent_job_id,
     )
     db.add(job)
     db.flush()

@@ -1,6 +1,10 @@
 """Imports every model so SQLAlchemy and Alembic see the full schema."""
 
-from app.ai.models import AIUsageRecord, ModelPolicy, ModelProvider
+from app.ai.models import (
+    AIUsageRecord,
+    ModelPolicy,
+    ModelProvider,
+)
 from app.core.rate_limit_model import RateLimitCounter
 from app.modules.audit.models import AuditEvent
 from app.modules.business.models import BrandProfile, BusinessProfile
