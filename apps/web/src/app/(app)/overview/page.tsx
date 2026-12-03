@@ -13,6 +13,7 @@ export default function OverviewPage() {
   const first = session?.user.full_name.split(" ")[0];
   const profile = useApi<BusinessProfile>("/api/business-profile");
   const p = profile.data;
+  const ai = useApi<{ enabled: boolean; spent_usd: string; budget_usd: string }>("/api/ai/status");
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -43,6 +44,25 @@ export default function OverviewPage() {
           <Link href="/brand" className="text-sm font-medium text-brand-600 hover:underline">
             Open Brand Centre →
           </Link>
+        </Card>
+      )}
+      {ai.data?.enabled && (
+        <Card title="AI use this month" description="Your organisation's monthly AI allowance.">
+          {(() => {
+            const spent = Number(ai.data.spent_usd);
+            const budget = Math.max(0.01, Number(ai.data.budget_usd));
+            const pct = Math.min(100, Math.round((100 * spent) / budget));
+            return (
+              <>
+                <p className="text-sm">
+                  <strong>${spent.toFixed(2)}</strong> of ${Number(ai.data.budget_usd).toFixed(2)} used ({pct}%)
+                </p>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="AI allowance used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+                  <div className="h-full bg-brand-500" style={{ width: `${pct}%` }} />
+                </div>
+              </>
+            );
+          })()}
         </Card>
       )}
       <Alert tone="info">

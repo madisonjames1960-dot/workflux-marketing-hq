@@ -14,6 +14,7 @@ import httpx
 ANTHROPIC_URL = "https://api.anthropic.com/v1/messages"
 ANTHROPIC_VERSION = "2023-06-01"
 OPENAI_URL = "https://api.openai.com/v1/chat/completions"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta"
 
 # Tests replace this with httpx.MockTransport. Production uses the real network.
 _transport: httpx.BaseTransport | None = None
@@ -169,6 +170,56 @@ def ollama_complete(
         )
     except (KeyError, TypeError, ValueError) as exc:
         raise ProviderError("bad_response", "Unexpected answer shape", retryable=False) from exc
+
+
+GEMINI_BLOCKED = ("SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION")
+
+
+def gemini_complete(req: ChatRequest, *, model: str, api_key: str, timeout: float) -> ChatResult:
+    """Google Gemini (REST). The key goes in a header, never in the address."""
+    config: dict = {"maxOutputTokens": req.max_output_tokens}
+    if req.temperature is not None:
+        config["temperature"] = req.temperature
+    payload: dict = {
+        "contents": [
+            {"role": "model" if m.role == "assistant" else "user", "parts": [{"text": m.content}]}
+            for m in req.messages
+        ],
+        "generationConfig": config,
+    }
+    if req.system:
+        payload["systemInstruction"] = {"parts": [{"text": req.system}]}
+    data = _post(
+        f"{GEMINI_URL}/models/{model}:generateContent",
+        headers={"x-goog-api-key": api_key},
+        payload=payload,
+        timeout=timeout,
+    )
+    if (data.get("promptFeedback") or {}).get("blockReason"):
+        raise ProviderError(
+            "blocked", "The AI provider refused this for safety reasons", retryable=False
+        )
+    try:
+        first = data["candidates"][0]
+        finish = str(first.get("finishReason") or "")
+        if finish in GEMINI_BLOCKED:
+            raise ProviderError(
+                "blocked", "The AI provider stopped the answer for safety reasons", retryable=False
+            )
+        parts = (first.get("content") or {}).get("parts") or []
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        usage = data.get("usageMetadata") or {}
+        return ChatResult(
+            text=text,
+            input_tokens=int(usage.get("promptTokenCount", 0)),
+            # Gemini bills "thinking" tokens as output.
+            output_tokens=int(usage.get("candidatesTokenCount", 0))
+            + int(usage.get("thoughtsTokenCount", 0)),
+            model=data.get("modelVersion", model),
+            finish_reason=finish,
+        )
+    except (KeyError, IndexError, TypeError, ValueError) as exc:
+        raise ProviderError("bad_response", "Unexpected answer shape", retryable=True) from exc
 
 
 PRACTICE_MODEL = "practice-v1"

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.ai.admin import budget_router as ai_budget_router
 from app.ai.admin import router as ai_admin_router
+from app.ai.router import router as ai_router
 from app.core.config import get_settings
 from app.modules.business.router import router as business_router
 from app.modules.health.router import router as health_router
@@ -44,7 +45,39 @@ async def lifespan(app: FastAPI):
                 log.error("storage check FAILED: %s", result)
 
         asyncio.get_running_loop().create_task(_check())
+    if settings.environment in ("staging", "production"):
+        import asyncio
+
+        asyncio.get_running_loop().create_task(asyncio.to_thread(_ai_startup))
+    worker = None
+    if settings.run_ai_worker:
+        from app.ai import tasks as _tasks  # noqa: F401  (registers job handlers)
+        from app.ai.jobs import Worker
+        from app.core.database import session_factory
+
+        worker = Worker(session_factory())
+        worker.start()
     yield
+    if worker:
+        worker.stop()
+
+
+def _ai_startup() -> None:
+    """One-time Gemini setup from GEMINI_API_KEY, then a tiny real call per model level."""
+    import logging
+
+    from app.ai.bootstrap import health_check, seed_gemini_from_env
+    from app.core.database import session_factory
+
+    log = logging.getLogger("uvicorn.error")
+    try:
+        with session_factory()() as db:
+            log.info("ai setup: %s", seed_gemini_from_env(db))
+            db.commit()
+        with session_factory()() as db:
+            log.info("ai check: %s", health_check(db))
+    except Exception as exc:  # never stop the app over this; just report it
+        log.error("ai setup/check failed: %s", type(exc).__name__)
 
 
 def create_app() -> FastAPI:
@@ -76,6 +109,7 @@ def create_app() -> FastAPI:
     app.include_router(library_router)
     app.include_router(ai_admin_router)
     app.include_router(ai_budget_router)
+    app.include_router(ai_router)
     return app
 
 

@@ -80,6 +80,18 @@ class Settings(BaseSettings):
     # Practice provider: fixed, clearly labelled answers for building and testing without a key.
     # "auto" = allowed everywhere except production.
     ai_practice_provider: Literal["auto", "on", "off"] = "auto"
+    # One-time setup from the hosting dashboard: if no AI provider exists yet and this key is
+    # set, a Gemini provider is created at startup (key stored encrypted in the database, as
+    # if a platform admin had added it). After that the database copy is used and this value
+    # can be removed. Prices are per 1M tokens (USD) and can be edited by the platform admin.
+    gemini_api_key: str = ""
+    gemini_fast_model: str = "gemini-3.5-flash-lite"
+    gemini_smart_model: str = "gemini-3.5-flash-lite"
+    gemini_input_price_per_mtok: Decimal = Field(Decimal("0.30"), ge=0)
+    gemini_output_price_per_mtok: Decimal = Field(Decimal("2.50"), ge=0)
+    # Run the background AI worker inside the web process. Unset = on for staging (the free
+    # plan has no separate worker service); production runs `python -m app.cli ai-worker`.
+    run_ai_worker: bool | None = None
 
     # Login sessions.
     session_cookie_name: str = "wmhq_session"
@@ -149,6 +161,9 @@ class Settings(BaseSettings):
         self.s3_endpoint_url = self.s3_endpoint_url.strip().rstrip("/")
         if self.s3_endpoint_url and "://" not in self.s3_endpoint_url:
             self.s3_endpoint_url = "https://" + self.s3_endpoint_url  # pasted without https://
+        if self.run_ai_worker is None:
+            self.run_ai_worker = self.environment == "staging"
+        self.gemini_api_key = self.gemini_api_key.strip()
         if self.storage_backend == "s3":
             missing = [
                 n

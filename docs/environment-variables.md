@@ -64,3 +64,14 @@ New variables (AI providers, payments, storage, email) will be added here in the
 AI provider keys (Anthropic, OpenAI, Ollama) are not environment variables. A platform
 superadmin adds them in the admin area (`/api/admin/ai/providers`); they are stored
 encrypted with `DATA_ENCRYPTION_KEY` and never shown again.
+
+## Gemini one-time setup and background AI worker (Phase 3)
+
+| Variable | Example | Notes |
+|---|---|---|
+| `GEMINI_API_KEY` | (secret) | Only used once: if no AI provider exists yet, startup creates a Gemini provider with this key stored **encrypted in the database** (as if a platform admin added it). After that the database copy is used; the variable can be removed. |
+| `GEMINI_FAST_MODEL` / `GEMINI_SMART_MODEL` | `gemini-3.5-flash-lite` | Models for the two AI levels at that first setup. Later changes are made by the platform admin. |
+| `GEMINI_INPUT_PRICE_PER_MTOK` / `GEMINI_OUTPUT_PRICE_PER_MTOK` | `0.30` / `2.50` | USD per 1M tokens, used for budgets. Check Google's price page; the platform admin can edit. |
+| `RUN_AI_WORKER` | (unset) | Runs background AI tasks inside the web server. Unset = on for staging, off elsewhere; production runs `python -m app.cli ai-worker` as its own service. |
+
+At startup on staging/production the log shows `ai setup: ...` and `ai check: ...` (one tiny real call per model level, not charged to any customer).

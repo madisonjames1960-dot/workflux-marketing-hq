@@ -85,6 +85,21 @@ def provision_db_role() -> int:
     return 0
 
 
+def run_ai_worker() -> int:
+    import logging
+    import signal
+
+    from app.ai import tasks as _tasks  # noqa: F401  (registers job handlers)
+    from app.ai.jobs import Worker
+    from app.core.database import session_factory
+
+    logging.basicConfig(level=logging.INFO)
+    worker = Worker(session_factory())
+    signal.signal(signal.SIGTERM, lambda *_: worker._stop.set())
+    worker._loop()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -92,7 +107,10 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--email", required=True)
     g.add_argument("--role", choices=["superadmin", "support"], default="superadmin")
     sub.add_parser("provision-db-role", help="Create/update the restricted app database login")
+    sub.add_parser("ai-worker", help="Run the background AI worker (separate service)")
     args = parser.parse_args(argv)
+    if args.command == "ai-worker":
+        return run_ai_worker()
     if args.command == "provision-db-role":
         return provision_db_role()
     if args.command == "grant-platform-admin":

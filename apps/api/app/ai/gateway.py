@@ -77,7 +77,7 @@ class CallContext:
 
 @dataclass(frozen=True)
 class Route:
-    kind: str  # anthropic | openai | ollama | practice
+    kind: str  # anthropic | openai | gemini | ollama | practice
     model: str
     input_price: Decimal
     output_price: Decimal
@@ -101,7 +101,7 @@ def resolve_route(db: Session, tier: str) -> Route:
                 api_key = decrypt(provider.api_key_encrypted, key_context(provider.id))
             except DecryptionError as exc:
                 raise AINotConfigured("key_unreadable", "The AI key could not be read") from exc
-        if provider.kind in ("anthropic", "openai") and not api_key:
+        if provider.kind in ("anthropic", "openai", "gemini") and not api_key:
             raise AINotConfigured("key_missing", "The AI provider has no API key yet")
         return Route(
             kind=provider.kind,
@@ -206,6 +206,10 @@ def _call(route: Route, req: ChatRequest, timeout: float) -> ChatResult:
         )
     if route.kind == "openai":
         return providers.openai_complete(
+            req, model=route.model, api_key=route.api_key or "", timeout=timeout
+        )
+    if route.kind == "gemini":
+        return providers.gemini_complete(
             req, model=route.model, api_key=route.api_key or "", timeout=timeout
         )
     if route.kind == "ollama":

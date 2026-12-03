@@ -42,7 +42,7 @@ def _check_base_url(v: str | None) -> str | None:
 
 
 class ProviderCreate(BaseModel):
-    kind: Literal["anthropic", "openai", "ollama"]
+    kind: Literal["anthropic", "openai", "gemini", "ollama"]
     name: str = Field(min_length=1, max_length=100)
     base_url: str | None = Field(None, max_length=300)
     api_key: str | None = Field(None, min_length=8, max_length=500)
@@ -188,7 +188,7 @@ def create_provider(
     if body.kind == "ollama" and not body.base_url:
         raise HTTPException(422, "Ollama needs the server address")
     if body.kind != "ollama" and body.base_url:
-        raise HTTPException(422, "Anthropic and OpenAI always use their official address")
+        raise HTTPException(422, "Anthropic, OpenAI and Gemini always use their official address")
     if body.kind != "ollama" and not body.api_key:
         raise HTTPException(422, "Add the API key")
     p = ModelProvider(id=uuid.uuid4(), kind=body.kind, name=body.name, base_url=body.base_url)
@@ -216,7 +216,9 @@ def update_provider(
         changed.append("name")
     if "base_url" in body.model_fields_set:
         if p.kind != "ollama" and body.base_url:
-            raise HTTPException(422, "Anthropic and OpenAI always use their official address")
+            raise HTTPException(
+                422, "Anthropic, OpenAI and Gemini always use their official address"
+            )
         if p.kind == "ollama" and not body.base_url:
             raise HTTPException(422, "Ollama needs the server address")
         p.base_url = body.base_url
