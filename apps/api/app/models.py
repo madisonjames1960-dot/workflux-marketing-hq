@@ -9,6 +9,7 @@ from app.core.rate_limit_model import RateLimitCounter
 from app.modules.audit.models import AuditEvent
 from app.modules.business.models import BrandProfile, BusinessProfile
 from app.modules.content.models import Campaign, ContentItem, ContentReview, MarketingPlan
+from app.modules.crm.models import Lead, LeadActivity, LeadForm, LeadFormRoute
 from app.modules.email.models import EmailLog
 from app.modules.identity.models import EmailToken, MfaRecoveryCode, User, UserMfa, UserSession
 from app.modules.library.models import BrandAsset, KnowledgeChunk, KnowledgeDocument
@@ -27,6 +28,10 @@ __all__ = [
     "AIUsageRecord",
     "AuditEvent",
     "Campaign",
+    "Lead",
+    "LeadActivity",
+    "LeadForm",
+    "LeadFormRoute",
     "ContentItem",
     "ContentReview",
     "MarketingPlan",

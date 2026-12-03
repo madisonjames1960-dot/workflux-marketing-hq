@@ -14,6 +14,7 @@ from app.ai.router import router as ai_router
 from app.core.config import get_settings
 from app.modules.business.router import router as business_router
 from app.modules.content.router import router as content_router
+from app.modules.crm.router import router as crm_router
 from app.modules.health.router import router as health_router
 from app.modules.identity.router import router as auth_router
 from app.modules.library.router import router as library_router
@@ -112,6 +113,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_budget_router)
     app.include_router(ai_router)
     app.include_router(content_router)
+    app.include_router(crm_router)
     return app
 
 
