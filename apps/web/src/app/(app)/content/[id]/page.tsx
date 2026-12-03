@@ -24,6 +24,7 @@ export default function ContentDetailPage() {
   const { canCreate, canApprove } = useRoles(session?.organizations.find((o) => o.id === session.current_organization_id)?.role);
   const detail = useApi<Detail>(`/api/content/${id}`);
   const campaigns = useApi<Campaign[]>("/api/campaigns");
+  const integrations = useApi<{ accounts: { id: string; name: string; status: string; provider: string }[] }>("/api/integrations");
   const [draft, setDraft] = useState<ContentItem | null>(null);
   const [comment, setComment] = useState("");
   const [when, setWhen] = useState(toLocalInput(new Date(Date.now() + 86400000)));
@@ -38,7 +39,7 @@ export default function ContentDetailPage() {
   if (!detail.data || !draft) return <PageSpinner />;
   const item = detail.data.item;
   const editable = canCreate && !["published", "archived"].includes(item.status);
-  const dirty = draft.title !== item.title || draft.body !== item.body || draft.notes !== item.notes || draft.kind !== item.kind || (draft.channel ?? "") !== (item.channel ?? "") || (draft.campaign_id ?? "") !== (item.campaign_id ?? "");
+  const dirty = draft.title !== item.title || draft.body !== item.body || draft.notes !== item.notes || draft.kind !== item.kind || (draft.channel ?? "") !== (item.channel ?? "") || (draft.campaign_id ?? "") !== (item.campaign_id ?? "") || (draft.publish_account_id ?? "") !== (item.publish_account_id ?? "");
   const wordsChanged = draft.title !== item.title || draft.body !== item.body || draft.kind !== item.kind || (draft.channel ?? "") !== (item.channel ?? "");
 
   async function run(label: string, fn: () => Promise<unknown>, ok: string) {
@@ -62,7 +63,7 @@ export default function ContentDetailPage() {
       () =>
         api(`/api/content/${id}`, {
           method: "PATCH",
-          body: { title: draft.title, body: draft.body, notes: draft.notes, kind: draft.kind, channel: draft.channel?.trim() || null, campaign_id: draft.campaign_id || null },
+          body: { title: draft.title, body: draft.body, notes: draft.notes, kind: draft.kind, channel: draft.channel?.trim() || null, campaign_id: draft.campaign_id || null, publish_account_id: draft.publish_account_id || null },
         }),
       "Saved.",
     );
@@ -114,6 +115,17 @@ export default function ContentDetailPage() {
               options={[{ value: "", label: "No campaign" }, ...campaigns.data.map((c) => ({ value: c.id, label: c.name }))]}
             />
           )}
+          {integrations.data && integrations.data.accounts.length > 0 && (
+            <SelectField
+              label="Where to post it automatically"
+              value={draft.publish_account_id ?? ""}
+              onChange={(e) => setDraft({ ...draft, publish_account_id: e.target.value || null })}
+              options={[
+                { value: "", label: "Nowhere — I will post it myself" },
+                ...integrations.data.accounts.filter((a) => a.status !== "disabled").map((a) => ({ value: a.id, label: `${a.name} (${a.provider === "webhook" ? "webhook" : "Facebook Page"})` })),
+              ]}
+            />
+          )}
         </fieldset>
         {editable && dirty && (
           <div className="mt-4 flex flex-col gap-2">
@@ -156,7 +168,11 @@ export default function ContentDetailPage() {
                 >
                   Schedule
                 </Button>
-                <A action="publish" label="Mark as published now" ok="Marked as published." />
+                {item.publish_account_id ? (
+                  <A action="publish_now" label="Post now" ok="Posting now. It will show as published once it went out." />
+                ) : (
+                  <A action="publish" label="Mark as published now" ok="Marked as published." />
+                )}
               </div>
             )}
             {item.status === "scheduled" && canApprove && (
@@ -166,7 +182,11 @@ export default function ContentDetailPage() {
               </div>
             )}
             {(item.status === "approved" || item.status === "scheduled") && (
-              <p className="text-xs text-muted">Automatic posting to social media arrives with Integrations (Phase 7). For now, post it yourself and mark it as published.</p>
+              <p className="text-xs text-muted">
+                {item.publish_account_id
+                  ? "It will be posted automatically at the scheduled time, exactly as approved."
+                  : "Not connected to an account: post it yourself, then mark it as published. Connect accounts in Integrations."}
+              </p>
             )}
             {(item.status === "published" || item.status === "archived") && canCreate && <A action="reopen" label="Reopen as draft" ok="Back to draft." />}
             {item.status !== "archived" && canCreate && <A action="archive" label="Archive" variant="ghost" ok="Archived." />}

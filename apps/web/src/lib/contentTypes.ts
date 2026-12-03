@@ -12,6 +12,7 @@ export type ContentItem = {
   scheduled_for: string | null;
   published_at: string | null;
   source_job_id: string | null;
+  publish_account_id: string | null;
   created_at: string;
   updated_at: string;
 };

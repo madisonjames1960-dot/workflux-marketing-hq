@@ -10,13 +10,13 @@ export const NAV: NavItem[] = [
   { label: "Marketing Strategy", href: "/strategy" },
   { label: "Content Studio", href: "/content" },
   { label: "Campaigns", href: "/campaigns" },
-  { label: "Social Media", phase: 7 },
-  { label: "Leads and CRM", phase: 7 },
+  { label: "Social Media", href: "/social" },
+  { label: "Leads and CRM", href: "/leads" },
   { label: "Brand Centre", href: "/brand" },
   { label: "Analytics and Reports", phase: 8 },
   { label: "Approvals", href: "/approvals" },
   { label: "Tasks", href: "/tasks" },
-  { label: "Integrations", phase: 7 },
+  { label: "Integrations", href: "/integrations" },
   { label: "Billing", phase: 6 },
 ];
 
