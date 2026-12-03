@@ -12,6 +12,63 @@ import { WorkView } from "./WorkView";
 
 const POLL_MS = 3000;
 
+const CONTENT_TASKS = new Set([
+  "social_media.social_posts",
+  "social_media.content_calendar",
+  "content_writer.blog_post",
+  "content_writer.content_ideas",
+  "ads.ad_copy",
+  "email_whatsapp.email_campaign",
+  "email_whatsapp.whatsapp_broadcast",
+  "designer.creative_brief",
+  "crm.follow_up_messages",
+  "brand_manager.brand_check",
+]);
+
+function SaveButtons({ job }: { job: AIJob }) {
+  const [state, setState] = useState<{ tone: "success" | "error"; text: string; href?: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const key = `${job.employee}.${job.task_type}`;
+  const isPlan = key === "director.marketing_plan";
+  if (!isPlan && !CONTENT_TASKS.has(key)) return null;
+
+  async function save() {
+    setBusy(true);
+    try {
+      if (isPlan) {
+        await api(`/api/plans/from-ai/${job.id}`, { method: "POST", body: { title: `Plan from ${new Date(job.created_at).toLocaleDateString()}` } });
+        setState({ tone: "success", text: "Saved to Marketing Strategy.", href: "/strategy" });
+      } else {
+        const items = await api<unknown[]>(`/api/content/from-ai/${job.id}`, { method: "POST", body: {} });
+        setState({ tone: "success", text: `${items.length} draft${items.length === 1 ? "" : "s"} saved to the Content Studio.`, href: "/content" });
+      }
+    } catch (e) {
+      setState({ tone: "error", text: e instanceof ApiError ? e.message : "Could not save." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-4 flex flex-col gap-2">
+      {state ? (
+        <Alert tone={state.tone}>
+          {state.text}{" "}
+          {state.href && (
+            <a href={state.href} className="font-semibold underline">
+              Open
+            </a>
+          )}
+        </Alert>
+      ) : (
+        <Button variant="secondary" loading={busy} onClick={save}>
+          {isPlan ? "Save as plan" : "Save to Content Studio"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** A live list of AI work. Polls while anything is still waiting or running. */
 export function JobList({ query, refreshKey, canCancel, empty }: { query: string; refreshKey?: number; canCancel: boolean; empty: string }) {
   const [items, setItems] = useState<AIJob[] | null>(null);
@@ -88,8 +145,9 @@ export function JobList({ query, refreshKey, canCancel, empty }: { query: string
             {isOpen && (
               <div className="border-t border-slate-100 p-4">
                 {j.status === "failed" ? <Alert tone="error">{j.error ?? "This task failed."}</Alert> : j.output && <WorkView output={j.output} />}
+                {j.status === "succeeded" && canCancel && <SaveButtons job={j} />}
                 {j.status === "succeeded" && (
-                  <p className="mt-4 text-xs text-muted">This is a draft. Review it before you use it. Approvals and publishing come in the next phase.</p>
+                  <p className="mt-4 text-xs text-muted">This is AI draft work. Save it to the Content Studio to edit it and send it for approval.</p>
                 )}
               </div>
             )}
