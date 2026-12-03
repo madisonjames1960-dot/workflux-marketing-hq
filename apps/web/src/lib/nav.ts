@@ -13,6 +13,7 @@ export const NAV: NavItem[] = [
   { label: "Social Media", href: "/social" },
   { label: "Leads and CRM", href: "/leads" },
   { label: "Brand Centre", href: "/brand" },
+  { label: "Brand Protection", href: "/brand-protection" },
   { label: "Analytics and Reports", href: "/analytics" },
   { label: "Approvals", href: "/approvals" },
   { label: "Tasks", href: "/tasks" },

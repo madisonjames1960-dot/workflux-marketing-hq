@@ -23,6 +23,7 @@ const CONTENT_TASKS = new Set([
   "designer.creative_brief",
   "crm.follow_up_messages",
   "brand_manager.brand_check",
+  "digital_supervisor.customer_warning",
 ]);
 
 function SaveButtons({ job }: { job: AIJob }) {

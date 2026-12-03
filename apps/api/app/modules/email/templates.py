@@ -132,3 +132,34 @@ def security_alert(to: str, name: str, what: str) -> EmailMessage:
         None,
     )
     return EmailMessage(to, f"{title} · {BRAND}", html, text, "security_alert")
+
+
+def brand_threat_alert(
+    to: str, name: str, workspace: str, items: list[tuple[str, str]], link: str
+) -> EmailMessage:
+    """items: (address, risk) pairs. Addresses are shown as plain text, never as links,
+    so nobody is tempted to click a fake site from the email."""
+    title = "Possible fake copies of your business found"
+    rows = "<br>".join(
+        f"{escape(risk.upper())} risk: {escape(addr.replace('.', '[.]'))}"
+        for addr, risk in items[:10]
+    )
+    html = _layout(
+        title,
+        [
+            f"Hi {escape(name)},",
+            f"Your Digital Supervisor found {len(items)} suspicious "
+            f"address{'es' if len(items) != 1 else ''} for <strong>{escape(workspace)}</strong>:",
+            rows,
+            "Do not open these addresses. Review them in Brand Protection.",
+        ],
+        ("Open Brand Protection", link),
+        "You get this email because you are an owner or admin of this workspace.",
+    )
+    text = _text(
+        title,
+        [f"Hi {name},", f"Suspicious addresses for {workspace}:"]
+        + [f"{r.upper()}: {a.replace('.', '[.]')}" for a, r in items[:10]],
+        link,
+    )
+    return EmailMessage(to, f"{title} · {BRAND}", html, text, "brand_threat_alert")

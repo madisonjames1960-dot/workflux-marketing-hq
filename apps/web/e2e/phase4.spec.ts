@@ -6,7 +6,7 @@ test("AI team: eleven employees, settings, and honest 'not set up' state", async
   await register(page, { name: "Efe Owner", email: email("team"), org: "Efe Foods" });
   await page.goto("/ai-team");
   await expect(page.getByRole("heading", { name: "AI Employees" })).toBeVisible();
-  await expect(page.locator("main li a")).toHaveCount(11);
+  await expect(page.locator("main li a")).toHaveCount(12);
   await expect(page.getByText("AI is not set up yet.")).toBeVisible();
   await expectNoSidewaysScroll(page);
 

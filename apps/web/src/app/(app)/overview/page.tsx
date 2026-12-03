@@ -13,6 +13,8 @@ export default function OverviewPage() {
   const first = session?.user.full_name.split(" ")[0];
   const profile = useApi<BusinessProfile>("/api/business-profile");
   const p = profile.data;
+  const threats = useApi<{ open_by_risk: Record<string, number>; enabled: boolean }>("/api/brand-protection/summary");
+  const highThreats = threats.data?.open_by_risk.high ?? 0;
   const ai = useApi<{ enabled: boolean; spent_usd: string; budget_usd: string }>("/api/ai/status");
   return (
     <div className="flex flex-col gap-6">
@@ -20,6 +22,14 @@ export default function OverviewPage() {
         <h1 className="text-2xl font-semibold">Welcome, {first}</h1>
         <p className="mt-1 text-sm text-muted">This is where your marketing performance will appear.</p>
       </div>
+      {highThreats > 0 && (
+        <Alert tone="error">
+          Your Digital Supervisor found {highThreats} high-risk fake {highThreats === 1 ? "copy" : "copies"} of your business.{" "}
+          <Link href="/brand-protection" className="font-semibold underline">
+            Review now
+          </Link>
+        </Alert>
+      )}
       {p && !p.onboarding_completed_at && (
         <Card title="Get started" description={`Your business profile is ${p.progress_percent}% complete.`}>
           <div className="mb-3 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-valuenow={p.progress_percent} aria-valuemin={0} aria-valuemax={100} aria-label="Profile progress">

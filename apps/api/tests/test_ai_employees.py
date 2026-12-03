@@ -46,8 +46,8 @@ def prompt_of(call) -> dict:
 
 
 def test_catalog_has_eleven_employees_each_with_work():
-    assert len(employees.EMPLOYEES) == 11
-    assert len(employees.BY_CODE) == 11
+    assert len(employees.EMPLOYEES) == 12
+    assert len(employees.BY_CODE) == 12
     for e in employees.EMPLOYEES:
         assert e.tasks, e.code
         for t in e.tasks:
@@ -75,7 +75,7 @@ def test_input_rules():
 def test_list_employees(api):
     register(api, "a@mamaput.ng")
     data = api.get("/api/ai/employees").json()
-    assert [e["code"] for e in data][0] == "director" and len(data) == 11
+    assert [e["code"] for e in data][0] == "director" and len(data) == 12
     assert all(e["enabled"] for e in data)
 
 

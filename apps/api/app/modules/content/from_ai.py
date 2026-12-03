@@ -173,6 +173,19 @@ def items_from_job(
                         "notes": "",
                     }
                 )
+    elif key == "digital_supervisor.customer_warning":
+        channel = _s(inputs.get("channel"), 40) or "whatsapp"
+        kind = {"whatsapp": "whatsapp", "email": "email"}.get(channel, "social_post")
+        items.append(
+            {
+                "kind": kind,
+                "channel": channel,
+                "title": "Warning: fake site or account",
+                "body": _s(out.get("message")),
+                "notes": _s(out.get("short_version"))
+                and f"Short version: {_s(out.get('short_version'))}",
+            }
+        )
     elif key == "brand_manager.brand_check":
         items.append(
             {

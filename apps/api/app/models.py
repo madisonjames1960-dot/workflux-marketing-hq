@@ -24,12 +24,16 @@ from app.modules.organizations.models import (
     Workspace,
 )
 from app.modules.platform.models import PlatformAdmin, SupportAccessGrant
+from app.modules.protection.models import BrandThreat, ProtectionSettings, ThreatEvent
 from app.modules.team.models import Invitation
 
 __all__ = [
     "AIUsageRecord",
     "AuditEvent",
+    "BrandThreat",
     "Campaign",
+    "ProtectionSettings",
+    "ThreatEvent",
     "ChannelMetric",
     "ConnectedAccount",
     "PublishAttempt",

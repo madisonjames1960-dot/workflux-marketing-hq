@@ -22,6 +22,7 @@ from app.modules.integrations.router import router as integrations_router
 from app.modules.library.router import router as library_router
 from app.modules.organizations.router import router as org_router
 from app.modules.platform.router import admin_router, customer_router
+from app.modules.protection.router import router as protection_router
 from app.modules.team.router import router as team_router
 
 
@@ -118,6 +119,7 @@ def create_app() -> FastAPI:
     app.include_router(crm_router)
     app.include_router(integrations_router)
     app.include_router(analytics_router)
+    app.include_router(protection_router)
     return app
 
 

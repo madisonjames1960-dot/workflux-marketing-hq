@@ -454,6 +454,85 @@ EMPLOYEES: tuple[Employee, ...] = (
     ),
 )
 
+EMPLOYEES = EMPLOYEES + (
+    Employee(
+        "digital_supervisor",
+        "Bayo",
+        "Digital Supervisor",
+        "Watches the internet for fake copies of your business and helps take them down.",
+        "You are the Digital Supervisor (brand protection). You write firm, factual, polite "
+        "reports about websites or accounts that copy or impersonate the business. You only "
+        "state facts from the evidence given, never accuse beyond it, and never threaten.",
+        (
+            TaskType(
+                "takedown_request",
+                "Takedown request",
+                "An email asking the registrar, hosting company or platform to remove a fake "
+                "site or account.",
+                (
+                    InputField(
+                        "details",
+                        "What was found (address and evidence)",
+                        "textarea",
+                        required=True,
+                        max_length=4000,
+                    ),
+                    InputField(
+                        "recipient",
+                        "Send to",
+                        "select",
+                        options=(
+                            ("registrar", "Domain registrar"),
+                            ("hosting", "Hosting company"),
+                            ("platform", "Social media platform"),
+                        ),
+                        default="registrar",
+                    ),
+                ),
+                {
+                    "subject": "email subject line",
+                    "body": "the full email: who we are, the fake address, the evidence as a "
+                    "list, what we ask them to do, contact details placeholder [YOUR NAME, "
+                    "PHONE]",
+                    "evidence_to_attach": "list of things to attach (screenshots etc.)",
+                },
+                tier="smart",
+            ),
+            TaskType(
+                "customer_warning",
+                "Warn customers",
+                "A short message telling customers about a fake site or account and how to "
+                "find the real one.",
+                (
+                    InputField(
+                        "details",
+                        "The fake address or account",
+                        "textarea",
+                        required=True,
+                        max_length=2000,
+                    ),
+                    InputField(
+                        "channel",
+                        "Where to post it",
+                        "select",
+                        options=(
+                            ("whatsapp", "WhatsApp"),
+                            ("instagram", "Instagram"),
+                            ("facebook", "Facebook"),
+                            ("email", "Email"),
+                        ),
+                        default="whatsapp",
+                    ),
+                ),
+                {
+                    "message": "the warning message, calm and clear, with the real address",
+                    "short_version": "one or two sentences for a status or story",
+                },
+            ),
+        ),
+    ),
+)
+
 BY_CODE = {e.code: e for e in EMPLOYEES}
 
 
