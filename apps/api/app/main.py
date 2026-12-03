@@ -17,6 +17,7 @@ from app.modules.content.router import router as content_router
 from app.modules.crm.router import router as crm_router
 from app.modules.health.router import router as health_router
 from app.modules.identity.router import router as auth_router
+from app.modules.integrations.router import router as integrations_router
 from app.modules.library.router import router as library_router
 from app.modules.organizations.router import router as org_router
 from app.modules.platform.router import admin_router, customer_router
@@ -114,6 +115,7 @@ def create_app() -> FastAPI:
     app.include_router(ai_router)
     app.include_router(content_router)
     app.include_router(crm_router)
+    app.include_router(integrations_router)
     return app
 
 

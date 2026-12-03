@@ -93,6 +93,14 @@ class Settings(BaseSettings):
     # plan has no separate worker service); production runs `python -m app.cli ai-worker`.
     run_ai_worker: bool | None = None
 
+    # Facebook Page publishing (Phase 7). From a Meta developer app (Facebook Login for
+    # Business). Empty = the Facebook option shows "needs setup".
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_graph_version: str = Field("v26.0", pattern=r"^v\d+\.\d+$")
+    # Where Facebook sends people back after they allow access (the API's public address).
+    api_public_url: str = ""
+
     # Login sessions.
     session_cookie_name: str = "wmhq_session"
     session_idle_hours: int = Field(24 * 7, ge=1, le=24 * 30)

@@ -244,3 +244,7 @@ def _delegate(db: Session, scope: Scope, user_id, items, settings: dict) -> list
         )
         out.append(entry | {"status": "queued", "job_id": str(job.id)})
     return out
+
+
+# Other background tasks that share the queue.
+from app.modules.integrations import tasks as _publish_tasks  # noqa: E402, F401

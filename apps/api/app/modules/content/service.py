@@ -32,7 +32,14 @@ class ContentError(ValueError):
 
 
 EDITABLE = ("draft", "changes_requested", "in_review", "approved", "scheduled")
-APPROVER_ACTIONS = {"approve", "request_changes", "schedule", "unschedule", "publish"}
+APPROVER_ACTIONS = {
+    "approve",
+    "request_changes",
+    "schedule",
+    "unschedule",
+    "publish",
+    "publish_now",
+}
 
 # action -> (allowed from, new status, review action)
 TRANSITIONS: dict[str, tuple[tuple[str, ...], str, str]] = {
@@ -42,6 +49,9 @@ TRANSITIONS: dict[str, tuple[tuple[str, ...], str, str]] = {
     "schedule": (("approved",), "scheduled", "scheduled"),
     "unschedule": (("scheduled",), "approved", "unscheduled"),
     "publish": (("approved", "scheduled"), "published", "published"),
+    # Post it through its connected account right away (the background task marks it
+    # published once the post went out).
+    "publish_now": (("approved", "scheduled"), "approved", "scheduled"),
     "reopen": (("archived", "published"), "draft", "reopened"),
     "archive": (
         ("draft", "changes_requested", "in_review", "approved", "scheduled", "published"),
@@ -179,6 +189,7 @@ def create_item(
 ) -> ContentItem:
     if fields.get("campaign_id"):
         get_campaign(db, tenant, fields["campaign_id"])
+    set_publish_account(db, tenant, fields.get("publish_account_id"))
     item = ContentItem(
         organization_id=tenant.organization.id,
         workspace_id=tenant.workspace.id,
@@ -207,6 +218,11 @@ def update_item(db: Session, tenant: TenantContext, item: ContentItem, fields: d
         raise ContentError("Published or archived content cannot be edited. Reopen it first.", 409)
     if fields.get("campaign_id"):
         get_campaign(db, tenant, fields["campaign_id"])
+    if "publish_account_id" in fields:
+        set_publish_account(db, tenant, fields["publish_account_id"])
+    target_changed = (
+        "publish_account_id" in fields and fields["publish_account_id"] != item.publish_account_id
+    )
     words_changed = any(
         k in fields and fields[k] != getattr(item, k) for k in ("title", "body", "kind", "channel")
     )
@@ -219,6 +235,11 @@ def update_item(db: Session, tenant: TenantContext, item: ContentItem, fields: d
             item.status = "draft"
             item.scheduled_for = None
             _review(db, tenant, item, "reopened", "Edited after review; needs approval again")
+    if target_changed and not words_changed and item.status == "scheduled":
+        # A new destination needs a new schedule (the queued post will be skipped).
+        item.status = "approved"
+        item.scheduled_for = None
+        _review(db, tenant, item, "unscheduled", "Where to post changed; schedule again")
     item.updated_by_user_id = tenant.user.id
     db.flush()
     _audit(db, tenant, "content.updated", "content_item", item.id, {"fields": sorted(fields)})
@@ -255,6 +276,11 @@ def transition(
         if scheduled_for <= datetime.now(UTC):
             raise ContentError("Choose a time in the future")
         item.scheduled_for = scheduled_for
+    if action == "publish_now" and item.publish_account_id is None:
+        raise ContentError("Choose where to post it first, or use Mark as published")
+    if action == "publish_now":
+        item.scheduled_for = datetime.now(UTC)
+        new_status = "scheduled"
     if action == "unschedule":
         item.scheduled_for = None
     if action == "publish":
@@ -266,10 +292,44 @@ def transition(
     item.updated_by_user_id = tenant.user.id
     _review(db, tenant, item, review_action, comment.strip()[:2000])
     db.flush()
+    if new_status == "scheduled" and item.publish_account_id is not None:
+        _queue_publish(db, tenant, item)
     _audit(
         db, tenant, f"content.{review_action}", "content_item", item.id, {"version": item.version}
     )
     return item
+
+
+def _queue_publish(db: Session, tenant: TenantContext, item: ContentItem) -> None:
+    """Post it automatically at its time. The task re-checks everything before sending."""
+    from app.ai import jobs
+    from app.modules.integrations.models import ConnectedAccount
+
+    account = db.get(ConnectedAccount, item.publish_account_id)
+    if account is None or account.workspace_id != item.workspace_id:
+        raise ContentError("The chosen connection no longer exists")
+    if account.status == "disabled":
+        raise ContentError("The chosen connection is switched off")
+    jobs.enqueue(
+        db,
+        organization_id=item.organization_id,
+        workspace_id=item.workspace_id,
+        user_id=tenant.user.id,
+        kind="publish_content",
+        payload={"item_id": str(item.id), "account_id": str(account.id), "version": item.version},
+        task_type="publish",
+        run_after=item.scheduled_for,
+    )
+
+
+def set_publish_account(db: Session, tenant: TenantContext, account_id) -> None:
+    from app.modules.integrations.models import ConnectedAccount
+
+    if account_id is None:
+        return
+    account = db.get(ConnectedAccount, account_id)
+    if account is None or account.workspace_id != tenant.workspace.id:
+        raise ContentError("Connection not found", 404)
 
 
 def history(db: Session, item: ContentItem) -> list[ContentReview]:

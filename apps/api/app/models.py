@@ -12,6 +12,7 @@ from app.modules.content.models import Campaign, ContentItem, ContentReview, Mar
 from app.modules.crm.models import Lead, LeadActivity, LeadForm, LeadFormRoute
 from app.modules.email.models import EmailLog
 from app.modules.identity.models import EmailToken, MfaRecoveryCode, User, UserMfa, UserSession
+from app.modules.integrations.models import ConnectedAccount, PublishAttempt
 from app.modules.library.models import BrandAsset, KnowledgeChunk, KnowledgeDocument
 from app.modules.organizations.models import (
     Membership,
@@ -28,6 +29,8 @@ __all__ = [
     "AIUsageRecord",
     "AuditEvent",
     "Campaign",
+    "ConnectedAccount",
+    "PublishAttempt",
     "Lead",
     "LeadActivity",
     "LeadForm",

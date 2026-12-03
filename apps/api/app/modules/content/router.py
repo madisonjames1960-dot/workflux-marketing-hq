@@ -281,6 +281,7 @@ class ContentOut(BaseModel):
     scheduled_for: datetime | None
     published_at: datetime | None
     source_job_id: uuid.UUID | None
+    publish_account_id: uuid.UUID | None = None
     created_by_user_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
@@ -293,6 +294,7 @@ class ContentIn(_In):
     body: Text(20_000) | None = None
     notes: Text(4000) | None = None
     campaign_id: uuid.UUID | None = None
+    publish_account_id: uuid.UUID | None = None
 
 
 class ActionIn(_In):
@@ -303,6 +305,7 @@ class ActionIn(_In):
         "schedule",
         "unschedule",
         "publish",
+        "publish_now",
         "reopen",
         "archive",
     ]

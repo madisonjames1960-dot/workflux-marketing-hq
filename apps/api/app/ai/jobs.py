@@ -72,6 +72,7 @@ def enqueue(
     employee: str | None = None,
     task_type: str | None = None,
     parent_job_id=None,
+    run_after: datetime | None = None,
 ) -> AIJob:
     if kind not in HANDLERS:
         raise ValueError(f"unknown job kind {kind}")
@@ -88,7 +89,10 @@ def enqueue(
     )
     db.add(job)
     db.flush()
-    db.add(AIJobQueue(job_id=job.id, organization_id=organization_id))
+    queue = AIJobQueue(job_id=job.id, organization_id=organization_id)
+    if run_after is not None:
+        queue.run_after = run_after
+    db.add(queue)
     db.flush()
     return job
 

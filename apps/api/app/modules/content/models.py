@@ -137,6 +137,10 @@ class ContentItem(UUIDPrimaryKey, Timestamps, Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     scheduled_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Where it is posted automatically when the time comes (None = post it yourself).
+    publish_account_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("connected_accounts.id", ondelete="SET NULL")
+    )
     source_job_id: Mapped[uuid.UUID | None] = _job()
     created_by_user_id: Mapped[uuid.UUID | None] = _user()
     updated_by_user_id: Mapped[uuid.UUID | None] = _user()
