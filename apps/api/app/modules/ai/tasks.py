@@ -22,6 +22,8 @@ BRAND_REVIEW_SHAPE = {
     "missing_information": "list of facts the business should add to get better marketing",
     "summary": "2 or 3 sentences of feedback on the current brand",
 }
+# Full-text search words ("or" = any of them) for picking relevant approved knowledge.
+KNOWLEDGE_QUERY = "brand or values or mission or story or about or customers or tone"
 LIST_FIELDS = ("tagline_options", "values", "tone_do", "tone_dont", "missing_information")
 TEXT_FIELDS = ("mission", "positioning", "summary")
 
@@ -77,7 +79,7 @@ the business profile. Reply with one JSON object only, with exactly these keys:
 """
         + json.dumps(BRAND_REVIEW_SHAPE, indent=2)
     )
-    prompt = brand_context(db, scope, query="brand values mission customers")
+    prompt = brand_context(db, scope, query=KNOWLEDGE_QUERY)
     if focus:
         prompt += "\n\n" + data_block("request from the business owner", focus)
     prompt += "\n\nReturn the JSON object now."

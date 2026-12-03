@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { TextField } from "@/components/ui/Field";
 import { ChipPicker, ListEditor, TextArea } from "@/components/ui/Inputs";
 import { ApiError, api } from "@/lib/api";
+
+import { AiReview } from "./AiReview";
 import type { BrandProfile, BrandSuggestions, Catalog, Colour, Font } from "@/lib/types";
 
 type Editable = Omit<BrandProfile, "logo_asset_id" | "logo_url">;
@@ -86,6 +88,14 @@ export function IdentityTab({
   return (
     <div className="flex flex-col gap-4">
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {canEdit && (
+        <AiReview
+          onApply={(field, value) => {
+            set(field, value as never);
+            setMessage({ tone: "info", text: "Suggestion added below. Press “Save brand” to keep it." });
+          }}
+        />
+      )}
       <fieldset disabled={!canEdit || saving} className="flex flex-col gap-4">
         <Card title="Do you already have brand guidelines?">
           <div className="flex flex-col gap-3 sm:flex-row">

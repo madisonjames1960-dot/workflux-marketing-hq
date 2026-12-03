@@ -80,7 +80,8 @@ class Settings(BaseSettings):
     ai_monthly_token_limit: int = Field(2_000_000, ge=0)
     # Run the background AI worker inside the web process (free staging plan). Production
     # can turn this off and run `python -m app.cli ai-worker` as a separate service.
-    run_ai_worker: bool = False
+    # Unset = on for staging (free plan has no separate worker service), off elsewhere.
+    run_ai_worker: bool | None = None
 
     # Redis (optional). Empty = rate limits are kept in PostgreSQL instead.
     redis_url: str = ""
@@ -147,6 +148,8 @@ class Settings(BaseSettings):
         self.s3_endpoint_url = self.s3_endpoint_url.strip().rstrip("/")
         if self.s3_endpoint_url and "://" not in self.s3_endpoint_url:
             self.s3_endpoint_url = "https://" + self.s3_endpoint_url  # pasted without https://
+        if self.run_ai_worker is None:
+            self.run_ai_worker = self.environment == "staging"
         if self.ai_provider == "auto":
             self.ai_provider = "gemini" if self.gemini_api_key.strip() else "none"
         self.gemini_api_key = self.gemini_api_key.strip()

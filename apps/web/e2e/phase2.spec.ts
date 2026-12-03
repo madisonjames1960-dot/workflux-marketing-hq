@@ -109,6 +109,9 @@ test("brand centre: identity, logo upload, knowledge approval and guide", async 
   await page.goto("/brand");
   await expect(page.getByRole("heading", { name: "Brand Centre" })).toBeVisible();
 
+  // AI is not configured in this test setup: a clear note, no fake answers.
+  await expect(page.getByText("AI is not set up yet.")).toBeVisible();
+
   // Identity with the brand builder.
   await page.getByRole("button", { name: /No — help me build my brand/ }).click();
   await page.getByRole("button", { name: "Fill empty fields with suggestions" }).click();

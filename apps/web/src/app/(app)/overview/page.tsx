@@ -13,6 +13,7 @@ export default function OverviewPage() {
   const first = session?.user.full_name.split(" ")[0];
   const profile = useApi<BusinessProfile>("/api/business-profile");
   const p = profile.data;
+  const ai = useApi<{ enabled: boolean; tokens_used_this_month: number; monthly_token_limit: number }>("/api/ai/status");
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -43,6 +44,16 @@ export default function OverviewPage() {
           <Link href="/brand" className="text-sm font-medium text-brand-600 hover:underline">
             Open Brand Centre →
           </Link>
+        </Card>
+      )}
+      {ai.data?.enabled && (
+        <Card title="AI use this month" description="Your organisation's monthly AI allowance, counted in tokens (pieces of text).">
+          <p className="text-sm">
+            <strong>{ai.data.tokens_used_this_month.toLocaleString()}</strong> of {ai.data.monthly_token_limit.toLocaleString()} used
+          </p>
+          <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="AI allowance used" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((100 * ai.data.tokens_used_this_month) / Math.max(1, ai.data.monthly_token_limit)))}>
+            <div className="h-full bg-brand-500" style={{ width: `${Math.min(100, (100 * ai.data.tokens_used_this_month) / Math.max(1, ai.data.monthly_token_limit))}%` }} />
+          </div>
         </Card>
       )}
       <Alert tone="info">
