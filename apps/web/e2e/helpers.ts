@@ -1,4 +1,3 @@
-import { createHmac } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 
 import { expect, type Page } from "@playwright/test";
@@ -8,21 +7,6 @@ export const PASSWORD = "E2e-Strong-Pass-2026";
 /** Unique email per test run, so tests never collide. */
 export function email(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@e2e-workflux.ng`;
-}
-
-/** Same algorithm as authenticator apps (RFC 6238), for typing codes in tests. */
-export function totp(secretBase32: string, offsetSteps = 0): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const c of secretBase32.replace(/=+$/, "")) bits += alphabet.indexOf(c).toString(2).padStart(5, "0");
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
-  const step = Math.floor(Date.now() / 30000) + offsetSteps;
-  const msg = Buffer.alloc(8);
-  msg.writeBigUInt64BE(BigInt(step));
-  const digest = createHmac("sha1", key).update(msg).digest();
-  const offset = digest[digest.length - 1] & 0x0f;
-  const n = (digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
-  return String(n).padStart(6, "0");
 }
 
 export async function register(page: Page, opts: { name: string; email: string; org: string; agency?: boolean }) {
@@ -77,6 +61,36 @@ export async function emailLink(to: string, kind: string): Promise<string> {
     await new Promise((r) => setTimeout(r, 100));
   }
   throw new Error(`No ${kind} email to ${to}`);
+}
+
+/** The 6-digit two-step login code from the newest code email to this address.
+ *  `after` = how many code emails to this address existed before (wait for a new one). */
+export async function emailCode(to: string, after = 0): Promise<string> {
+  const file = process.env.E2E_EMAIL_FILE ?? "/tmp/wmhq-e2e-emails.jsonl";
+  for (let i = 0; i < 50; i++) {
+    if (existsSync(file)) {
+      const mine = readFileSync(file, "utf8")
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as { to: string; template: string; subject: string })
+        .filter((m) => m.to.toLowerCase() === to.toLowerCase() && m.template === "login_code");
+      if (mine.length > after) return mine[mine.length - 1].subject.match(/\b(\d{6})\b/)![1];
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error(`No code email to ${to}`);
+}
+
+export function codeEmailsSent(to: string): number {
+  const file = process.env.E2E_EMAIL_FILE ?? "/tmp/wmhq-e2e-emails.jsonl";
+  if (!existsSync(file)) return 0;
+  return readFileSync(file, "utf8")
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => JSON.parse(l) as { to: string; template: string })
+    .filter((m) => m.to.toLowerCase() === to.toLowerCase() && m.template === "login_code").length;
 }
 
 /** Open the confirmation link from the sign-up email. */

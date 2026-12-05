@@ -10,7 +10,7 @@ import {
   register,
   signIn,
   signOut,
-  totp,
+  emailCode,
 } from "./helpers";
 
 test("sign up, invite a colleague, they join, roles show correctly", async ({ page, browser, isMobile }) => {
@@ -82,37 +82,36 @@ test("invitation link cannot be used twice", async ({ page, browser }) => {
   await expect(errorBox(again)).toContainText("invalid or has expired");
 });
 
-test("two-step login: turn on, then password alone is not enough", async ({ page }) => {
+test("two-step login by email: turn on, then password alone is not enough", async ({ page }) => {
   const address = email("mfa");
   await register(page, { name: "Tunde Secure", email: address, org: "Tunde Shop" });
+  await confirmEmail(page, address);
   await page.goto("/settings/security");
   await page.getByRole("button", { name: "Turn on two-step login" }).click();
-  await expect(page.getByAltText("QR code for your authenticator app")).toBeVisible();
-  const secret = (await page.getByTestId("mfa-secret").textContent())!.trim();
-
-  await page.getByLabel("6-digit code").fill(totp(secret));
-  await page.getByRole("button", { name: "Confirm and turn on" }).click();
-  const codes = page.getByRole("list", { name: "Backup codes" }).getByRole("listitem");
-  await expect(codes).toHaveCount(10);
-  const backup = (await codes.first().textContent())!.trim();
-  await page.getByRole("button", { name: "I have saved them" }).click();
-  await expect(page.getByText(/On · 10 backup code/)).toBeVisible();
+  await expect(page.getByText(/We emailed a 6-digit code to/)).toBeVisible();
+  await page.getByLabel("Code from your email").fill(await emailCode(address));
+  await page.getByRole("button", { name: "Turn on", exact: true }).click();
+  await expect(page.getByText("Two-step login is on.")).toBeVisible();
+  await expect(page.getByText(/Each time you sign in, we email a 6-digit code/)).toBeVisible();
   await expectNoSidewaysScroll(page);
 
   // Sign out and back in: a code is now required.
   await signOut(page);
   await signIn(page, address);
   await expect(page.getByRole("heading", { name: "Two-step login" })).toBeVisible();
+  await expect(page.getByText(/We emailed a 6-digit code to/)).toBeVisible();
   // Going straight to a page without the code does not work.
   await page.goto("/overview");
   await expect(page).toHaveURL(/\/login$/);
 
-  // Wrong code, then a backup code.
+  // Wrong code, then the emailed one. (Signing in again within 30 seconds sends no new
+  // email; the code already sent keeps working.)
   await signIn(page, address);
-  await page.getByLabel("Code").fill("000000");
+  const code = await emailCode(address);
+  await page.getByLabel("Code from your email").fill(code === "000000" ? "111111" : "000000");
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(errorBox(page)).toContainText("not correct");
-  await page.getByLabel("Code").fill(backup);
+  await page.getByLabel("Code from your email").fill(code);
   await page.getByRole("button", { name: "Verify" }).click();
   await expect(page).toHaveURL(/\/overview$/);
 });

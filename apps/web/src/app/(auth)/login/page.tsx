@@ -19,6 +19,18 @@ export default function LoginPage() {
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  async function resend() {
+    setError(null);
+    setNotice(null);
+    try {
+      const r = await api<{ sent_to: string }>("/api/auth/mfa/send-code", { method: "POST", body: { purpose: "login" } });
+      setNotice(`New code sent to ${r.sent_to}.`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not send a new code");
+    }
+  }
 
   async function submitPassword(e: React.FormEvent) {
     e.preventDefault();
@@ -60,14 +72,17 @@ export default function LoginPage() {
         <div>
           <h1 className="text-xl font-semibold">Two-step login</h1>
           <p className="mt-1 text-sm text-muted">
-            Enter the 6-digit code from your authenticator app, or one of your backup codes.
+            We emailed a 6-digit code to {email}. Enter it below. It works for 10 minutes. Check your spam folder if
+            you can&apos;t see it.
           </p>
         </div>
         {error && <Alert tone="error">{error}</Alert>}
+        {notice && <Alert tone="success">{notice}</Alert>}
         <TextField
-          label="Code"
+          label="Code from your email"
           name="code"
-          inputMode="text"
+          inputMode="numeric"
+          maxLength={7}
           autoComplete="one-time-code"
           autoFocus
           required
@@ -76,6 +91,9 @@ export default function LoginPage() {
         />
         <Button type="submit" loading={busy} full>
           Verify
+        </Button>
+        <Button type="button" variant="secondary" onClick={resend} full>
+          Send a new code
         </Button>
         <button
           type="button"

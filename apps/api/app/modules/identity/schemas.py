@@ -65,19 +65,20 @@ class MfaDisable(MfaCode):
     password: str = Field(min_length=1, max_length=200)
 
 
-class MfaSetupOut(BaseModel):
-    secret: str
-    otpauth_uri: str
+class MfaSendCode(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    purpose: Literal["login", "setup", "disable"]
 
 
-class RecoveryCodesOut(BaseModel):
-    # Shown once. The user must save them somewhere safe.
-    recovery_codes: list[str]
+class MfaCodeSent(BaseModel):
+    sent_to: str  # masked, e.g. il••••@gmail.com
 
 
 class MfaStatus(BaseModel):
     enabled: bool
-    recovery_codes_left: int
+    method: str = "email"
+    email: str  # masked
 
 
 class EmailTokenRequest(BaseModel):

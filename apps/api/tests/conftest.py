@@ -140,3 +140,13 @@ def confirm_email(api, outbox, to: str) -> None:
     token = last_link(outbox, to, "verify")
     r = api.post("/api/auth/verify-email", json={"token": token})
     assert r.status_code == 200, r.text
+
+
+def emailed_code(outbox, to: str) -> str:
+    """The 6-digit two-step login code from the newest code email sent to this address."""
+    import re
+
+    for msg in reversed(outbox):
+        if msg.to == to and msg.template == "login_code":
+            return re.search(r"\b(\d{6})\b", msg.subject).group(1)
+    raise AssertionError(f"no code email to {to}")

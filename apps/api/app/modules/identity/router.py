@@ -18,10 +18,10 @@ from app.modules.identity.schemas import (
     ForgotPasswordRequest,
     LoginRequest,
     MfaCode,
+    MfaCodeSent,
     MfaDisable,
-    MfaSetupOut,
+    MfaSendCode,
     MfaStatus,
-    RecoveryCodesOut,
     RegisterRequest,
     ResetPasswordRequest,
     SessionOut,
@@ -122,7 +122,11 @@ def register(
 
 @router.post("/login", response_model=SessionOut)
 def login(
-    body: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)
+    body: LoginRequest,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    db: Session = Depends(get_db),
 ) -> SessionOut:
     s = get_settings()
     ip = client_ip(request)
@@ -145,8 +149,16 @@ def login(
         user_agent=request.headers.get("user-agent"),
         mfa_pending=needs_code,
     )
+    code_email = None
+    if needs_code:
+        try:
+            code_email = mfa.send_code(db, user, "login")
+        except mfa.MfaError:
+            code_email = None  # e.g. sent seconds ago: the user can press "send again"
     out = _session_out(db, session, user)
     db.commit()
+    if code_email is not None:
+        background.add_task(deliver, [code_email])
     _set_cookie(response, token)
     return out
 
@@ -221,40 +233,53 @@ def _mfa_fail(db: Session, exc: mfa.MfaError) -> HTTPException:
 @router.get("/mfa", response_model=MfaStatus)
 def mfa_status(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> MfaStatus:
     return MfaStatus(
-        enabled=mfa.is_enabled(db, auth.user.id),
-        recovery_codes_left=mfa.recovery_codes_left(db, auth.user.id),
+        enabled=mfa.is_enabled(db, auth.user.id), email=mfa.mask_email(auth.user.email)
     )
 
 
-@router.post("/mfa/setup", response_model=MfaSetupOut)
-def mfa_setup(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> MfaSetupOut:
-    """Step 1: get a secret / QR link for the authenticator app."""
+@router.post("/mfa/send-code", response_model=MfaCodeSent)
+def mfa_send_code(
+    body: MfaSendCode,
+    background: BackgroundTasks,
+    auth: AuthContext = Depends(get_auth_mfa_pending),
+    db: Session = Depends(get_db),
+) -> MfaCodeSent:
+    """Email a 6-digit code: to finish signing in, or to turn two-step login on or off."""
+    if (body.purpose == "login") != auth.session.mfa_pending:
+        # A half-signed-in session may only ask for a login code, and only it may.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed right now")
+    enabled = mfa.is_enabled(db, auth.user.id)
+    if body.purpose == "setup" and enabled:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Two-step login is already on")
+    if body.purpose == "disable" and not enabled:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Two-step login is not on")
     try:
-        secret, uri = mfa.start_setup(db, auth.user)
+        msg = mfa.send_code(db, auth.user, body.purpose)
     except mfa.MfaError as exc:
         raise _mfa_fail(db, exc) from exc
     db.commit()
-    return MfaSetupOut(secret=secret, otpauth_uri=uri)
+    background.add_task(deliver, [msg])
+    return MfaCodeSent(sent_to=mfa.mask_email(auth.user.email))
 
 
-@router.post("/mfa/enable", response_model=RecoveryCodesOut)
+@router.post("/mfa/enable", response_model=MfaStatus)
 def mfa_enable(
     body: MfaCode,
     background: BackgroundTasks,
     auth: AuthContext = Depends(get_auth),
     db: Session = Depends(get_db),
-) -> RecoveryCodesOut:
-    """Step 2: confirm with a code from the app. Signs out the user's other devices."""
+) -> MfaStatus:
+    """Turn on with the emailed setup code. Signs out the user's other devices."""
     _limit_mfa(auth.user.id)
     try:
-        codes = mfa.enable(db, auth.user, auth.session, body.code)
+        mfa.enable(db, auth.user, auth.session, body.code)
     except mfa.MfaError as exc:
         raise _mfa_fail(db, exc) from exc
     rate_limit.reset("mfa:user", str(auth.user.id))
     alert = email_flows.security_alert(db, auth.user, "two-step login was turned on")
     db.commit()
     background.add_task(deliver, [alert])
-    return RecoveryCodesOut(recovery_codes=codes)
+    return MfaStatus(enabled=True, email=mfa.mask_email(auth.user.email))
 
 
 @router.post("/mfa/verify", response_model=SessionOut)
@@ -263,7 +288,7 @@ def mfa_verify(
     auth: AuthContext = Depends(get_auth_mfa_pending),
     db: Session = Depends(get_db),
 ) -> SessionOut:
-    """Second step of login: a code from the app, or one recovery code."""
+    """Second step of login: the code from the email."""
     if not auth.session.mfa_pending:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You are already signed in")
     _limit_mfa(auth.user.id)
@@ -287,6 +312,7 @@ def mfa_disable(
     auth: AuthContext = Depends(get_auth),
     db: Session = Depends(get_db),
 ) -> Response:
+    """Needs the password and the code from a 'disable' email."""
     _limit_mfa(auth.user.id)
     try:
         mfa.disable(db, auth.user, auth.session, password=body.password, code=body.code)
@@ -297,21 +323,6 @@ def mfa_disable(
     db.commit()
     background.add_task(deliver, [alert])
     return Response(status_code=status.HTTP_204_NO_CONTENT)
-
-
-@router.post("/mfa/recovery-codes", response_model=RecoveryCodesOut)
-def mfa_new_recovery_codes(
-    body: MfaCode, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
-) -> RecoveryCodesOut:
-    """Replace all recovery codes (old ones stop working)."""
-    _limit_mfa(auth.user.id)
-    try:
-        codes = mfa.regenerate_recovery_codes(db, auth.user, auth.session, body.code)
-    except mfa.MfaError as exc:
-        raise _mfa_fail(db, exc) from exc
-    rate_limit.reset("mfa:user", str(auth.user.id))
-    db.commit()
-    return RecoveryCodesOut(recovery_codes=codes)
 
 
 # --- Email verification and password reset -------------------------------------------

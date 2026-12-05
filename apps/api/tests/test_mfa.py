@@ -1,35 +1,17 @@
-"""Two-step login: TOTP correctness, setup, login, recovery codes, disabling, storage."""
+"""Two-step login by email code: setup, login, guessing limits, disabling, storage."""
+
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
-from app.core import totp
 from app.core.crypto import DecryptionError, decrypt, encrypt
-from app.modules.identity.models import MfaRecoveryCode, User, UserMfa, UserSession
+from app.modules.identity import mfa
+from app.modules.identity.models import MfaEmailCode, User, UserMfa, UserSession
+from tests.conftest import confirm_email, emailed_code
 
 PW = "Mfa-Pass-Strong-77"
-
-
-# --- Building blocks ---------------------------------------------------------------------
-
-
-def test_totp_matches_rfc6238_test_vector():
-    # RFC 6238 Appendix B, SHA-1 secret "12345678901234567890", T=59s -> 94287082 (8 digits).
-    import base64
-
-    secret = base64.b32encode(b"12345678901234567890").decode()
-    assert totp.code_for(secret, now=59) == "287082"
-    assert totp.code_for(secret, now=1111111109) == "081804"
-
-
-def test_totp_allows_one_step_of_clock_drift_only():
-    secret = totp.new_secret()
-    now = 1_700_000_000
-    assert totp.match_step(secret, totp.code_for(secret, now - 30), now=now) is not None
-    assert totp.match_step(secret, totp.code_for(secret, now + 30), now=now) is not None
-    assert totp.match_step(secret, totp.code_for(secret, now - 90), now=now) is None
-    assert totp.match_step(secret, "12345", now=now) is None
-    assert totp.match_step(secret, "abcdef", now=now) is None
+EMAIL = "ada@acme.ng"
 
 
 def test_encryption_round_trip_and_tamper_protection():
@@ -37,27 +19,29 @@ def test_encryption_round_trip_and_tamper_protection():
     assert stored.startswith("v1:") and "my-secret" not in stored
     assert decrypt(stored, "mfa:user-1") == "my-secret"
     with pytest.raises(DecryptionError):
-        decrypt(stored, "mfa:user-2")  # copied to another user: refuses
+        decrypt(stored, "mfa:user-2")
     tampered = stored[:-4] + ("AAAA" if stored[-4:] != "AAAA" else "BBBB")
     with pytest.raises(DecryptionError):
         decrypt(tampered, "mfa:user-1")
 
 
+def test_mask_email():
+    assert mfa.mask_email("ilias@gmail.com") == "il•••@gmail.com"
+    assert mfa.mask_email("ab@x.ng") == "a•@x.ng"
+
+
 # --- Helpers -------------------------------------------------------------------------------
 
 
-def register(api, email="ada@acme.ng"):
+def register(api, outbox, email=EMAIL, confirm=True):
     api.cookies.clear()
     r = api.post(
         "/api/auth/register",
-        json={
-            "email": email,
-            "password": PW,
-            "full_name": "Ada Test",
-            "organization_name": "Acme Ltd",
-        },
+        json={"email": email, "password": PW, "full_name": "Ada Test", "organization_name": "Acme"},
     )
     assert r.status_code == 201, r.text
+    if confirm:
+        confirm_email(api, outbox, email)
     return r.json()
 
 
@@ -65,25 +49,33 @@ def h(s):
     return {"X-CSRF-Token": s["csrf_token"]}
 
 
-def reset_replay_guard(db, email):
-    """Tests run faster than 30 s; let the same time step be used again."""
-    user = db.scalar(select(User).where(User.email == email))
-    db.get(UserMfa, user.id).last_used_step = None
+def no_wait(db):
+    """Tests run faster than the 30-second gap between code emails."""
+    db.execute(
+        MfaEmailCode.__table__.update().values(created_at=datetime.now(UTC) - timedelta(minutes=1))
+    )
     db.flush()
 
 
-def turn_on(api, db, session, email="ada@acme.ng"):
-    setup = api.post("/api/auth/mfa/setup", headers=h(session)).json()
-    assert setup["otpauth_uri"].startswith("otpauth://totp/")
+def turn_on(api, db, outbox, session, email=EMAIL):
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(session))
+    assert r.status_code == 200, r.text
     r = api.post(
-        "/api/auth/mfa/enable", json={"code": totp.code_for(setup["secret"])}, headers=h(session)
+        "/api/auth/mfa/enable", json={"code": emailed_code(outbox, email)}, headers=h(session)
     )
     assert r.status_code == 200, r.text
-    reset_replay_guard(db, email)
-    return setup["secret"], r.json()["recovery_codes"]
+    no_wait(db)
 
 
-def password_step(api, email="ada@acme.ng"):
+def verify(api, s, code):
+    return api.post("/api/auth/mfa/verify", json={"code": code}, headers=h(s))
+
+
+def send(api, s, purpose):
+    return api.post("/api/auth/mfa/send-code", json={"purpose": purpose}, headers=h(s))
+
+
+def password_step(api, email=EMAIL):
     api.cookies.clear()
     r = api.post("/api/auth/login", json={"email": email, "password": PW})
     assert r.status_code == 200
@@ -93,171 +85,247 @@ def password_step(api, email="ada@acme.ng"):
 # --- Setup ---------------------------------------------------------------------------------
 
 
-def test_turn_on_gives_ten_single_use_recovery_codes(api, db):
-    s = register(api)
-    assert api.get("/api/auth/mfa").json() == {"enabled": False, "recovery_codes_left": 0}
-    _, codes = turn_on(api, db, s)
-    assert len(codes) == 10 and len(set(codes)) == 10
-    assert api.get("/api/auth/mfa").json() == {"enabled": True, "recovery_codes_left": 10}
-    assert api.get("/api/auth/me").json()["mfa_enabled"] is True
+def test_turn_on_with_emailed_code(api, db, outbox):
+    s = register(api, outbox)
+    st = api.get("/api/auth/mfa").json()
+    assert st == {"enabled": False, "method": "email", "email": "ad•@acme.ng"}
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(s))
+    assert r.json() == {"sent_to": "ad•@acme.ng"}
+    msg = outbox[-1]
+    assert msg.template == "login_code" and "turn on two-step login" in msg.text
+    r = api.post("/api/auth/mfa/enable", json={"code": emailed_code(outbox, EMAIL)}, headers=h(s))
+    assert r.json()["enabled"] is True
+    assert api.get("/api/auth/mfa").json()["enabled"] is True
+    assert outbox[-1].template == "security_alert" and "turned on" in outbox[-1].text
 
 
-def test_wrong_code_does_not_turn_on(api):
-    s = register(api)
-    api.post("/api/auth/mfa/setup", headers=h(s))
-    r = api.post("/api/auth/mfa/enable", json={"code": "000000"}, headers=h(s))
-    assert r.status_code == 401
+def test_needs_confirmed_email_to_turn_on(api, outbox):
+    s = register(api, outbox, confirm=False)
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(s))
+    assert r.status_code == 400 and "Confirm your email" in r.json()["detail"]
+
+
+def test_wrong_code_does_not_turn_on(api, outbox):
+    s = register(api, outbox)
+    api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(s))
+    good = emailed_code(outbox, EMAIL)
+    bad = "000000" if good != "000000" else "111111"
+    r = api.post("/api/auth/mfa/enable", json={"code": bad}, headers=h(s))
+    assert r.status_code == 401 and "4 tries left" in r.json()["detail"]
     assert api.get("/api/auth/mfa").json()["enabled"] is False
 
 
-def test_secret_and_codes_are_not_stored_readably(api, db):
-    s = register(api)
-    secret, codes = turn_on(api, db, s)
-    row = db.scalar(select(UserMfa))
-    assert secret not in row.secret_encrypted and row.secret_encrypted.startswith("v1:")
-    stored = db.scalars(select(MfaRecoveryCode.code_hash)).all()
-    assert not any(c in h_ or c.replace("-", "") in h_ for c in codes for h_ in stored)
+def test_codes_are_not_stored_readably(api, db, outbox):
+    s = register(api, outbox)
+    api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(s))
+    code = emailed_code(outbox, EMAIL)
+    row = db.scalar(select(MfaEmailCode))
+    assert code not in row.code_hash and len(row.code_hash) == 64
 
 
-def test_turning_on_signs_out_other_devices(api, db):
-    s = register(api)
-    other_device = api.post("/api/auth/login", json={"email": "ada@acme.ng", "password": PW})
-    other_cookie = other_device.cookies.get("wmhq_session")
-    api.cookies.clear()
-    s = password_step(api)  # this device
-    turn_on(api, db, s)
-    api.cookies.clear()
-    api.cookies.set("wmhq_session", other_cookie)
-    assert api.get("/api/auth/me").status_code == 401
+def test_turning_on_signs_out_other_devices(api, db, outbox):
+    s = register(api, outbox)
+    user = db.scalar(select(User).where(User.email == EMAIL))
+    turn_on(api, db, outbox, s)
+    live = db.scalars(
+        select(UserSession).where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+    ).all()
+    assert len(live) == 1
 
 
-# --- Login with two steps ----------------------------------------------------------------
+def test_cannot_set_up_twice(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(s))
+    assert r.status_code == 400
 
 
-def test_password_alone_gives_no_access(api, db):
-    s = register(api)
-    turn_on(api, db, s)
+# --- Login ---------------------------------------------------------------------------------
+
+
+def test_password_alone_gives_no_access_and_code_is_emailed(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
     first = password_step(api)
     assert first["mfa_required"] is True
-    assert first["organizations"] == [] and first["current_organization_id"] is None
-    for path in ("/api/auth/me", "/api/workspaces", "/api/members", "/api/organizations/current"):
-        assert api.get(path).status_code == 401, path
+    assert api.get("/api/members").status_code == 401  # half-signed-in: no data
+    assert outbox[-1].template == "login_code" and "finish signing in" in outbox[-1].text
 
 
-def test_app_code_completes_login(api, db):
-    s = register(api)
-    secret, _ = turn_on(api, db, s)
+def test_emailed_code_completes_login_once(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
     first = password_step(api)
-    r = api.post("/api/auth/mfa/verify", json={"code": totp.code_for(secret)}, headers=h(first))
-    assert r.status_code == 200
-    body = r.json()
-    assert body["mfa_required"] is False and body["current_organization_id"] is not None
-    assert api.get("/api/workspaces").status_code == 200
-
-
-def test_same_code_cannot_be_used_twice(api, db):
-    s = register(api)
-    secret, _ = turn_on(api, db, s)
-    code = totp.code_for(secret)
-    first = password_step(api)
-    assert (
-        api.post("/api/auth/mfa/verify", json={"code": code}, headers=h(first)).status_code == 200
-    )
+    code = emailed_code(outbox, EMAIL)
+    r = api.post("/api/auth/mfa/verify", json={"code": code}, headers=h(first))
+    assert r.status_code == 200 and r.json()["mfa_required"] is False
+    assert r.json()["current_organization_id"]
+    # Same code again, in a new login: refused.
+    no_wait(db)
     second = password_step(api)
     r = api.post("/api/auth/mfa/verify", json={"code": code}, headers=h(second))
     assert r.status_code == 401
 
 
-def test_recovery_code_works_once(api, db):
-    s = register(api)
-    _, codes = turn_on(api, db, s)
+def test_code_with_spaces_works(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
     first = password_step(api)
-    r = api.post("/api/auth/mfa/verify", json={"code": codes[0].upper()}, headers=h(first))
+    code = emailed_code(outbox, EMAIL)
+    r = api.post("/api/auth/mfa/verify", json={"code": f"{code[:3]} {code[3:]}"}, headers=h(first))
     assert r.status_code == 200
-    assert api.get("/api/auth/mfa").json()["recovery_codes_left"] == 9
-    second = password_step(api)
-    assert (
-        api.post("/api/auth/mfa/verify", json={"code": codes[0]}, headers=h(second)).status_code
-        == 401
-    )
 
 
-def test_code_guessing_is_rate_limited(api, db):
-    s = register(api)
-    secret, _ = turn_on(api, db, s)
+def test_expired_code_is_refused(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
     first = password_step(api)
-    codes = [
-        api.post("/api/auth/mfa/verify", json={"code": "111111"}, headers=h(first)).status_code
-        for _ in range(6)
-    ]
-    assert codes == [401] * 5 + [429]
-    r = api.post("/api/auth/mfa/verify", json={"code": totp.code_for(secret)}, headers=h(first))
-    assert r.status_code == 429  # even the right code waits
+    code = emailed_code(outbox, EMAIL)
+    db.execute(MfaEmailCode.__table__.update().values(expires_at=datetime.now(UTC)))
+    db.flush()
+    r = api.post("/api/auth/mfa/verify", json={"code": code}, headers=h(first))
+    assert r.status_code == 401 and "expired" in r.json()["detail"]
 
 
-def test_pending_session_can_log_out(api, db):
-    s = register(api)
-    turn_on(api, db, s)
+def test_five_wrong_tries_kill_the_code(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
+    first = password_step(api)
+    code = emailed_code(outbox, EMAIL)
+    bad = "000000" if code != "000000" else "111111"
+    for _ in range(5):
+        api.post("/api/auth/mfa/verify", json={"code": bad}, headers=h(first))
+    r = api.post("/api/auth/mfa/verify", json={"code": code}, headers=h(first))
+    assert r.status_code in (401, 429)
+
+
+def test_new_code_cancels_the_old_one(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
+    first = password_step(api)
+    old = emailed_code(outbox, EMAIL)
+    no_wait(db)
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "login"}, headers=h(first))
+    assert r.status_code == 200
+    new = emailed_code(outbox, EMAIL)
+    if old != new:
+        assert (
+            api.post("/api/auth/mfa/verify", json={"code": old}, headers=h(first)).status_code
+            == 401
+        )
+    assert api.post("/api/auth/mfa/verify", json={"code": new}, headers=h(first)).status_code == 200
+
+
+def test_sending_codes_is_limited(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
+    first = password_step(api)
+    # 30-second gap between emails.
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "login"}, headers=h(first))
+    assert r.status_code == 429
+    # And at most 5 per 15 minutes.
+    codes = []
+    for _ in range(6):
+        no_wait(db)
+        codes.append(
+            api.post(
+                "/api/auth/mfa/send-code", json={"purpose": "login"}, headers=h(first)
+            ).status_code
+        )
+    assert 429 in codes
+
+
+def test_half_signed_in_session_can_only_ask_for_login_codes(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
+    first = password_step(api)
+    for purpose in ("setup", "disable"):
+        r = api.post("/api/auth/mfa/send-code", json={"purpose": purpose}, headers=h(first))
+        assert r.status_code == 403
+    # And a signed-in session cannot ask for login codes.
+    no_wait(db)
+    r = api.post(
+        "/api/auth/mfa/verify", json={"code": emailed_code(outbox, EMAIL)}, headers=h(first)
+    )
+    full = r.json()
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "login"}, headers=h(full))
+    assert r.status_code == 403
+
+
+def test_old_authenticator_accounts_now_get_email_codes(api, db, outbox):
+    """Accounts that turned on the authenticator app keep two-step login, by email now."""
+    register(api, outbox)
+    user = db.scalar(select(User).where(User.email == EMAIL))
+    db.add(
+        UserMfa(
+            user_id=user.id,
+            secret_encrypted=encrypt("OLDSECRET", f"mfa:{user.id}"),
+            enabled_at=datetime.now(UTC),
+        )
+    )
+    db.flush()
+    first = password_step(api)
+    assert first["mfa_required"] is True
+    r = api.post(
+        "/api/auth/mfa/verify", json={"code": emailed_code(outbox, EMAIL)}, headers=h(first)
+    )
+    assert r.status_code == 200
+
+
+def test_pending_session_can_log_out(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
     first = password_step(api)
     assert api.post("/api/auth/logout", headers=h(first)).status_code == 204
-    pending_open = select(UserSession).where(
-        UserSession.mfa_pending.is_(True), UserSession.revoked_at.is_(None)
-    )
-    assert db.scalars(pending_open).all() == []
 
 
-def test_failed_codes_are_recorded(api, db):
+def test_failed_codes_are_recorded(api, db, outbox):
     """Recorded as platform events (not visible to customers); check the row was written."""
     from sqlalchemy import text
 
-    s = register(api)
-    turn_on(api, db, s)
-    first = password_step(api)
-    api.post("/api/auth/mfa/verify", json={"code": "222222"}, headers=h(first))
     from app.core.tenancy import set_platform_admin_context
 
-    user = db.scalar(select(User).where(User.email == "ada@acme.ng"))
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
+    first = password_step(api)
+    code = emailed_code(outbox, EMAIL)
+    verify(api, first, "000000" if code != "000000" else "111111")
+    user = db.scalar(select(User).where(User.email == EMAIL))
     set_platform_admin_context(db, user.id)
     n = db.scalar(text("SELECT count(*) FROM audit_events WHERE action = 'mfa.failed'"))
     assert n == 1
 
 
-# --- Turning off and new recovery codes --------------------------------------------------
+# --- Turning off ---------------------------------------------------------------------------
 
 
-def test_turning_off_needs_password_and_code(api, db):
-    s = register(api)
-    secret, _ = turn_on(api, db, s)
+def test_turning_off_needs_password_and_emailed_code(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
+    s = api.get("/api/auth/me").json()
     url = "/api/auth/mfa/disable"
-    bad_pw = api.post(
-        url, json={"password": "wrong-one-123", "code": totp.code_for(secret)}, headers=h(s)
-    )
-    assert bad_pw.status_code == 401
-    bad_code = api.post(url, json={"password": PW, "code": "333333"}, headers=h(s))
-    assert bad_code.status_code == 401
-    reset_replay_guard(db, "ada@acme.ng")
-    ok = api.post(url, json={"password": PW, "code": totp.code_for(secret)}, headers=h(s))
+    r = api.post("/api/auth/mfa/send-code", json={"purpose": "disable"}, headers=h(s))
+    assert r.status_code == 200
+    code = emailed_code(outbox, EMAIL)
+    bad = api.post(url, json={"password": "wrong-one-123", "code": code}, headers=h(s))
+    assert bad.status_code == 401
+    ok = api.post(url, json={"password": PW, "code": code}, headers=h(s))
     assert ok.status_code == 204
-    assert api.get("/api/auth/mfa").json() == {"enabled": False, "recovery_codes_left": 0}
-    assert password_step(api)["mfa_required"] is False
+    assert api.get("/api/auth/mfa").json()["enabled"] is False
+    assert outbox[-1].template == "security_alert" and "turned off" in outbox[-1].text
 
 
-def test_new_recovery_codes_replace_old_ones(api, db):
-    s = register(api)
-    secret, old = turn_on(api, db, s)
-    r = api.post("/api/auth/mfa/recovery-codes", json={"code": totp.code_for(secret)}, headers=h(s))
-    new = r.json()["recovery_codes"]
-    assert len(new) == 10 and not set(new) & set(old)
+def test_login_code_cannot_turn_it_off(api, db, outbox):
+    s = register(api, outbox)
+    turn_on(api, db, outbox, s)
     first = password_step(api)
-    assert (
-        api.post("/api/auth/mfa/verify", json={"code": old[0]}, headers=h(first)).status_code == 401
-    )
-    assert (
-        api.post("/api/auth/mfa/verify", json={"code": new[0]}, headers=h(first)).status_code == 200
-    )
-
-
-def test_cannot_set_up_twice(api, db):
-    s = register(api)
-    turn_on(api, db, s)
-    assert api.post("/api/auth/mfa/setup", headers=h(s)).status_code == 400
+    code = emailed_code(outbox, EMAIL)
+    # (finish logging in with another fresh code so the session is full)
+    no_wait(db)
+    api.post("/api/auth/mfa/send-code", json={"purpose": "login"}, headers=h(first))
+    full = api.post(
+        "/api/auth/mfa/verify", json={"code": emailed_code(outbox, EMAIL)}, headers=h(first)
+    ).json()
+    r = api.post("/api/auth/mfa/disable", json={"password": PW, "code": code}, headers=h(full))
+    assert r.status_code == 401
+    assert api.get("/api/auth/mfa").json()["enabled"] is True

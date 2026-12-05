@@ -109,6 +109,41 @@ def invitation(to: str, inviter: str, org: str, role: str, link: str) -> EmailMe
     return EmailMessage(to, title, html, text, "invitation", links={"invite": link})
 
 
+_CODE_WHY = {
+    "login": "to finish signing in",
+    "setup": "to turn on two-step login",
+    "disable": "to turn off two-step login",
+}
+
+
+def login_code(to: str, name: str, code: str, purpose: str) -> EmailMessage:
+    title = f"Your code: {code}"
+    why = _CODE_WHY.get(purpose, "to continue")
+    html = _layout(
+        title,
+        [
+            f"Hi {escape(name)},",
+            f"Use this code {why}:",
+            f'<strong style="font-size:28px;letter-spacing:6px">{escape(code)}</strong>',
+            "It works once and stops working in 10 minutes.",
+        ],
+        None,
+        "Never share this code. We will never ask you for it. If you did not try to sign in, "
+        "change your password straight away.",
+    )
+    text = _text(
+        title,
+        [
+            f"Hi {name},",
+            f"Use this code {why}: {code}",
+            "It stops working in 10 minutes.",
+            "Never share this code. If this was not you, change your password.",
+        ],
+        None,
+    )
+    return EmailMessage(to, f"{code} is your code · {BRAND}", html, text, "login_code")
+
+
 def security_alert(to: str, name: str, what: str) -> EmailMessage:
     title = "Security change on your account"
     html = _layout(

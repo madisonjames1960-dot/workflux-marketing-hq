@@ -7,8 +7,6 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select, text
 
-from app.core import totp
-from app.core.crypto import encrypt
 from app.core.tenancy import set_platform_admin_context, set_tenant_context
 from app.modules.audit.models import AuditEvent
 from app.modules.identity.models import User, UserMfa
@@ -41,12 +39,20 @@ def login(api, email):
     assert r.status_code == 200, r.text
     body = r.json()
     if body["mfa_required"]:
-        secret = ADMIN_SECRETS[email]
+        from app.modules.email.service import MEMORY_OUTBOX
+        from app.modules.identity.models import MfaEmailCode
+        from tests.conftest import emailed_code
+
         _db = ADMIN_SECRETS["_db"]
-        user = _db.scalar(select(User).where(User.email == email))
-        _db.get(UserMfa, user.id).last_used_step = None  # tests log in many times per 30s
+        code = emailed_code(MEMORY_OUTBOX, email)
+        # tests log in many times within the 30-second gap between code emails
+        _db.execute(
+            MfaEmailCode.__table__.update().values(
+                created_at=datetime.now(UTC) - timedelta(minutes=1)
+            )
+        )
         _db.flush()
-        r = api.post("/api/auth/mfa/verify", json={"code": totp.code_for(secret)}, headers=h(body))
+        r = api.post("/api/auth/mfa/verify", json={"code": code}, headers=h(body))
         assert r.status_code == 200, r.text
         body = r.json()
     return body
@@ -61,15 +67,7 @@ ADMIN_SECRETS: dict = {}
 
 def give_mfa(db, email):
     user = db.scalar(select(User).where(User.email == email))
-    secret = totp.new_secret()
-    db.add(
-        UserMfa(
-            user_id=user.id,
-            secret_encrypted=encrypt(secret, f"mfa:{user.id}"),
-            enabled_at=datetime.now(UTC),
-        )
-    )
-    ADMIN_SECRETS[email] = secret
+    db.add(UserMfa(user_id=user.id, secret_encrypted="", enabled_at=datetime.now(UTC)))
     ADMIN_SECRETS["_db"] = db
     db.flush()
 

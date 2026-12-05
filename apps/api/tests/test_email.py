@@ -164,11 +164,13 @@ def test_forgot_password_rate_limited(api):
 
 
 def test_two_step_login_still_needed_after_reset(api, db, outbox):
-    from app.core import totp
+    from tests.conftest import confirm_email, emailed_code
 
     s = register(api)
-    setup = api.post("/api/auth/mfa/setup", headers=h(s)).json()
-    api.post("/api/auth/mfa/enable", json={"code": totp.code_for(setup["secret"])}, headers=h(s))
+    confirm_email(api, outbox, "ada@acme.ng")
+    api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(s))
+    code = emailed_code(outbox, "ada@acme.ng")
+    api.post("/api/auth/mfa/enable", json={"code": code}, headers=h(s))
     assert outbox[-1].template == "security_alert" and "turned on" in outbox[-1].text
     api.cookies.clear()
     api.post("/api/auth/forgot-password", json={"email": "ada@acme.ng"})
