@@ -1,10 +1,10 @@
-# Test version (staging) — Neon + Render, $0
+# Test version (staging) — Neon + Render + Vercel, $0
 
 | Piece | Where | Plan |
 | --- | --- | --- |
 | Database (PostgreSQL) | Neon, region Frankfurt (AWS eu-central-1) | Free (no expiry; sleeps when idle) |
 | Backend (FastAPI) | Render web service `marketing-hq-staging-api`, Frankfurt | Free (sleeps after 15 min idle) |
-| Web app (Next.js) | Render web service `marketing-hq-staging-web`, Frankfurt | Free (sleeps after 15 min idle) |
+| Web app (Next.js) | Vercel project `workflux-marketing-hq` (never sleeps; shows our own "Waking up" screen while the backend wakes) | Hobby (free) |
 | Redis | none — rate limits are stored in PostgreSQL | — |
 | Email | Resend | Free tier |
 
@@ -40,16 +40,27 @@ Use Neon's connection string with **connection pooling turned off** (the direct 
 Build: `cd apps/api && pip install -r requirements.txt`
 Start: `cd apps/api && python -m app.cli provision-db-role && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 
-## Web app environment (Render → marketing-hq-staging-web → Environment)
+## Web app (Vercel → workflux-marketing-hq)
+
+Root directory `apps/web`, framework Next.js, connected to this GitHub repo (`main` deploys
+to production). The browser only talks to Vercel; `/api/*` is forwarded to the Render
+backend, so login cookies stay on one site.
 
 | Key | Value |
 | --- | --- |
-| `API_ORIGIN` | the backend's address (read at **build** time) |
-| `NODE_VERSION` | `22` |
-| `NEXT_TELEMETRY_DISABLED` | `1` |
+| `API_ORIGIN` | `https://marketing-hq-staging-api.onrender.com` (read at **build** time) |
 
-Build: `cd apps/web && npm ci && npm run build`
-Start: `cd apps/web && npx next start -p $PORT`
+The backend's `APP_BASE_URL` and `CORS_ORIGINS` must be the Vercel address, so email links
+open the right site.
+
+While the free backend sleeps, the app shows its own "Waking up your marketing team…" screen
+(`WakeGate`) and keeps checking `/api/health` until it answers.
+
+The app can be installed on a phone's home screen (manifest + service worker). The service
+worker never stores `/api/*` answers or signed-in pages.
+
+The old Render web service `marketing-hq-staging-web` is no longer used and can be
+suspended.
 
 ## First platform admin
 

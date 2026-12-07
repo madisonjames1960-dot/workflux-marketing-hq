@@ -3,16 +3,20 @@
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/content/StatusBadge";
+import { SocialProfiles } from "@/components/social/SocialProfiles";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { fmtDateTime, type ContentItem } from "@/lib/contentTypes";
+import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 type Attempt = { content_item_id: string; account_id: string | null; status: "ok" | "error"; external_id: string | null; error: string | null; created_at: string };
 
 export default function SocialPage() {
+  const { session } = useSession();
+  const role = session?.organizations.find((o) => o.id === session.current_organization_id)?.role;
   const scheduled = useApi<ContentItem[]>("/api/content?status=scheduled");
   const published = useApi<ContentItem[]>("/api/content?status=published&limit=20");
   const attempts = useApi<Attempt[]>("/api/integrations/attempts?limit=30");
@@ -51,6 +55,7 @@ export default function SocialPage() {
           Nothing is connected, so posts are not sent automatically. <Link href="/integrations" className="font-semibold underline">Connect an account</Link>
         </Alert>
       )}
+      <SocialProfiles canManage={role === "owner" || role === "admin"} />
       <Card title="Coming up">{list(scheduled.data, "Nothing scheduled.")}</Card>
       <Card title="Recently published">{list(published.data, "Nothing published yet.")}</Card>
       <Card title="Posting log">

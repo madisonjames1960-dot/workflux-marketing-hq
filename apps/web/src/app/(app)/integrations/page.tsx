@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 
+import { SocialProfiles } from "@/components/social/SocialProfiles";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -55,6 +56,7 @@ export default function IntegrationsPage() {
         <p className="mt-1 text-sm text-muted">Connect where your approved content is posted automatically.</p>
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+      <SocialProfiles canManage={canManage} />
       {!canManage && <Alert tone="info">Only owners and admins can change connections.</Alert>}
 
       <Card title="Your connections">

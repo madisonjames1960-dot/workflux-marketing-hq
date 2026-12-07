@@ -94,6 +94,9 @@ def brand_context(
         _line("Words to avoid", brand.get("words_to_avoid")),
         _line("Brand colours", [f"{c['name']} {c['hex']}" for c in brand.get("colours") or []]),
     ]
+    from app.modules.integrations.profiles import handles_line
+
+    lines.append(handles_line(db, scope.workspace.id) or None)
     parts = [data_block("business profile", "\n".join(x for x in lines if x))]
     if query:
         hits = library.search(db, scope, query, approved_only=True, limit=knowledge_hits)

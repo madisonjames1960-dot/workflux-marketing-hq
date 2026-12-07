@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.ai.admin import budget_router as ai_budget_router
 from app.ai.admin import router as ai_admin_router
+from app.ai.chat_router import router as chat_router
 from app.ai.router import router as ai_router
 from app.core.config import get_settings
 from app.modules.analytics.router import router as analytics_router
@@ -18,6 +19,7 @@ from app.modules.content.router import router as content_router
 from app.modules.crm.router import router as crm_router
 from app.modules.health.router import router as health_router
 from app.modules.identity.router import router as auth_router
+from app.modules.integrations.profiles import router as social_profiles_router
 from app.modules.integrations.router import router as integrations_router
 from app.modules.library.router import router as library_router
 from app.modules.organizations.router import router as org_router
@@ -115,8 +117,10 @@ def create_app() -> FastAPI:
     app.include_router(ai_admin_router)
     app.include_router(ai_budget_router)
     app.include_router(ai_router)
+    app.include_router(chat_router)
     app.include_router(content_router)
     app.include_router(crm_router)
+    app.include_router(social_profiles_router)
     app.include_router(integrations_router)
     app.include_router(analytics_router)
     app.include_router(protection_router)

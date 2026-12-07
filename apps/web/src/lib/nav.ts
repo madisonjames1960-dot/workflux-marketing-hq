@@ -5,6 +5,7 @@
 export type NavItem = { label: string; href?: string; phase?: number };
 
 export const NAV: NavItem[] = [
+  { label: "Team Chat", href: "/chat" },
   { label: "Marketing Overview", href: "/overview" },
   { label: "AI Employees", href: "/ai-team" },
   { label: "Marketing Strategy", href: "/strategy" },

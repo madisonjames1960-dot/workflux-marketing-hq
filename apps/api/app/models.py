@@ -1,5 +1,6 @@
 """Imports every model so SQLAlchemy and Alembic see the full schema."""
 
+from app.ai.chat_models import ChatMessage, ChatSettings, ChatThread
 from app.ai.models import (
     AIUsageRecord,
     ModelPolicy,
@@ -14,6 +15,7 @@ from app.modules.crm.models import Lead, LeadActivity, LeadForm, LeadFormRoute
 from app.modules.email.models import EmailLog
 from app.modules.identity.models import EmailToken, MfaRecoveryCode, User, UserMfa, UserSession
 from app.modules.integrations.models import ConnectedAccount, PublishAttempt
+from app.modules.integrations.profiles import SocialProfile
 from app.modules.library.models import BrandAsset, KnowledgeChunk, KnowledgeDocument
 from app.modules.organizations.models import (
     Membership,
@@ -28,6 +30,10 @@ from app.modules.protection.models import BrandThreat, ProtectionSettings, Threa
 from app.modules.team.models import Invitation
 
 __all__ = [
+    "SocialProfile",
+    "ChatMessage",
+    "ChatSettings",
+    "ChatThread",
     "AIUsageRecord",
     "AuditEvent",
     "BrandThreat",

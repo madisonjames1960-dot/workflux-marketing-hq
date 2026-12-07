@@ -26,7 +26,7 @@ const CONTENT_TASKS = new Set([
   "digital_supervisor.customer_warning",
 ]);
 
-function SaveButtons({ job }: { job: AIJob }) {
+export function SaveButtons({ job }: { job: AIJob }) {
   const [state, setState] = useState<{ tone: "success" | "error"; text: string; href?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const key = `${job.employee}.${job.task_type}`;
