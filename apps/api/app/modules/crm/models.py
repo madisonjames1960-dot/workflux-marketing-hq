@@ -38,7 +38,17 @@ LEAD_SOURCES = (
     "other",
     "found_by_ai",  # people found with the business's own Monid key
 )
-ACTIVITY_KINDS = ("note", "call", "message", "email", "meeting", "stage_change", "form")
+ACTIVITY_KINDS = (
+    "note",
+    "call",
+    "message",
+    "email",
+    "meeting",
+    "stage_change",
+    "form",
+    "consent",
+)
+CONSENT_SOURCES = ("web_form", "import", "manual")
 
 
 class Lead(UUIDPrimaryKey, Timestamps, Base):
@@ -47,6 +57,10 @@ class Lead(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(f"stage IN {LEAD_STAGES}", name="stage_valid"),
         CheckConstraint(f"source IN {LEAD_SOURCES}", name="source_valid"),
         CheckConstraint("value IS NULL OR value >= 0", name="value_positive"),
+        CheckConstraint(
+            f"consent_source IS NULL OR consent_source IN {CONSENT_SOURCES}",
+            name="consent_source_valid",
+        ),
         Index("ix_leads_ws_stage", "workspace_id", "stage"),
         Index("ix_leads_ws_follow_up", "workspace_id", "next_follow_up"),
         Index("ix_leads_ws_linkedin", "workspace_id", "linkedin_url"),
@@ -82,6 +96,9 @@ class Lead(UUIDPrimaryKey, Timestamps, Base):
     lost_reason: Mapped[str | None] = mapped_column(String(300))
     # Consent to marketing messages (needed before broadcasts; recorded with its source).
     marketing_consent: Mapped[bool] = mapped_column(nullable=False, default=False)
+    # When and how consent was given (kept as proof; cleared when consent is withdrawn).
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    consent_source: Mapped[str | None] = mapped_column(String(20))
 
 
 class LeadActivity(UUIDPrimaryKey, Base):

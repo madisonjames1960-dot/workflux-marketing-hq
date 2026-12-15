@@ -11,6 +11,7 @@ export const NAV: NavItem[] = [
   { label: "Marketing Strategy", href: "/strategy" },
   { label: "Content Studio", href: "/content" },
   { label: "Campaigns", href: "/campaigns" },
+  { label: "Email & SMS", href: "/messaging" },
   { label: "Social Media", href: "/social" },
   { label: "Leads and CRM", href: "/leads" },
   { label: "Brand Centre", href: "/brand" },

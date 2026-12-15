@@ -12,12 +12,13 @@ import { SelectField, TextField } from "@/components/ui/Field";
 import { TextArea } from "@/components/ui/Inputs";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { ApiError, api } from "@/lib/api";
+import { CONSENT_SOURCE_LABEL } from "@/lib/messagingTypes";
 import { STAGE, STAGES, SOURCE_LABEL, type Activity, type Lead } from "@/lib/crmTypes";
 import { useSession } from "@/lib/session";
 import type { Catalog } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
-const KIND_LABEL: Record<string, string> = { note: "Note", call: "Call", message: "Message", email: "Email", meeting: "Meeting", stage_change: "Stage changed", form: "Website form" };
+const KIND_LABEL: Record<string, string> = { note: "Note", call: "Call", message: "Message", email: "Email", meeting: "Meeting", stage_change: "Stage changed", form: "Website form", consent: "Marketing consent" };
 
 export default function LeadPage() {
   const { id } = useParams<{ id: string }>();
@@ -26,15 +27,20 @@ export default function LeadPage() {
   const role = session?.organizations.find((o) => o.id === session.current_organization_id)?.role;
   const canEdit = role === "owner" || role === "admin" || role === "member";
   const canDelete = role === "owner" || role === "admin";
-  const data = useApi<{ lead: Lead; activities: Activity[] }>(`/api/leads/${id}`);
+  const data = useApi<{ lead: Lead; activities: Activity[]; do_not_contact?: { email: boolean; sms: boolean } }>(`/api/leads/${id}`);
   const catalog = useApi<Catalog>("/api/onboarding/catalog");
   const [draft, setDraft] = useState<Lead | null>(null);
   const [note, setNote] = useState({ kind: "note", body: "" });
   const [msg, setMsg] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [tagText, setTagText] = useState("");
+  const [consentCheck, setConsentCheck] = useState(false);
 
   useEffect(() => {
-    if (data.data) setDraft(data.data.lead);
+    if (data.data) {
+      setDraft(data.data.lead);
+      setTagText(data.data.lead.tags.join(", "));
+    }
   }, [data.data]);
 
   if (data.error) return <Alert tone="error">{data.error}</Alert>;
@@ -70,6 +76,11 @@ export default function LeadPage() {
             currency: draft.currency || null,
             next_follow_up: draft.next_follow_up || null,
             lost_reason: draft.stage === "lost" ? draft.lost_reason || null : null,
+            tags: tagText
+              .split(",")
+              .map((t) => t.trim())
+              .filter(Boolean)
+              .filter((t, i, all) => all.indexOf(t) === i),
           },
         }),
       "Saved.",
@@ -123,6 +134,7 @@ export default function LeadPage() {
             />
           </div>
           {draft.stage === "lost" && <TextField label="Why was it lost? (optional)" maxLength={300} value={draft.lost_reason ?? ""} onChange={(e) => setDraft({ ...draft, lost_reason: e.target.value })} />}
+          <TextField label="Tags (optional)" hint="Separate with commas, e.g. VIP, Lagos. Use tags to group people for Email & SMS." maxLength={450} value={tagText} onChange={(e) => setTagText(e.target.value)} />
           <TextArea label="What do they want?" rows={3} maxLength={4000} value={draft.interest} onChange={(e) => setDraft({ ...draft, interest: e.target.value })} />
         </fieldset>
         {canEdit && (
@@ -133,6 +145,54 @@ export default function LeadPage() {
             </Button>
           </div>
         )}
+      </Card>
+
+      <Card title="Marketing messages" description="Only people who agreed can get your email and SMS campaigns.">
+        <div className="flex flex-col gap-3 text-sm">
+          {lead.marketing_consent ? (
+            <p>
+              <strong>Agreed</strong>
+              {lead.consent_at ? ` on ${new Date(lead.consent_at).toLocaleDateString()}` : ""}
+              {lead.consent_source ? ` ${CONSENT_SOURCE_LABEL[lead.consent_source] ?? ""}` : ""}.
+            </p>
+          ) : (
+            <p>
+              <strong>Has not agreed</strong> to marketing messages yet.
+            </p>
+          )}
+          {(data.data.do_not_contact?.email || data.data.do_not_contact?.sms) && (
+            <Alert tone="warning">
+              On your do-not-contact list for {[data.data.do_not_contact.email && "email", data.data.do_not_contact.sms && "SMS"].filter(Boolean).join(" and ")}. They will not get
+              campaigns there.
+            </Alert>
+          )}
+          {canEdit &&
+            (lead.marketing_consent ? (
+              <div>
+                <Button variant="secondary" onClick={() => run(() => api(`/api/leads/${id}`, { method: "PATCH", body: { marketing_consent: false } }), "Consent removed.")}>
+                  Remove consent
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <label className="flex items-start gap-2">
+                  <input type="checkbox" className="mt-1 h-4 w-4" checked={consentCheck} onChange={(e) => setConsentCheck(e.target.checked)} />
+                  <span>This person told us they want to receive our messages.</span>
+                </label>
+                <div>
+                  <Button
+                    variant="secondary"
+                    disabled={!consentCheck}
+                    onClick={() =>
+                      run(() => api(`/api/leads/${id}`, { method: "PATCH", body: { marketing_consent: true } }), "Consent recorded.").then(() => setConsentCheck(false))
+                    }
+                  >
+                    Record consent
+                  </Button>
+                </div>
+              </div>
+            ))}
+        </div>
       </Card>
 
       <Card title="Activity">

@@ -97,6 +97,8 @@ class LeadOut(BaseModel):
     next_follow_up: date | None
     campaign_id: uuid.UUID | None
     marketing_consent: bool
+    consent_at: datetime | None = None
+    consent_source: str | None = None
     won_at: datetime | None
     lost_reason: str | None
     created_at: datetime
@@ -137,6 +139,8 @@ def _lead(db: Session, tenant: TenantContext, lead_id: uuid.UUID) -> Lead:
 
 
 def _activity(db, lead: Lead, kind: str, body: str = "", details=None, actor=None):
+    if lead.id is None:  # a brand-new lead: save it first so the record can point to it
+        db.flush()
     db.add(
         LeadActivity(
             organization_id=lead.organization_id,
@@ -158,6 +162,7 @@ def _apply(db: Session, tenant: TenantContext, lead: Lead, fields: dict) -> None
         if c is None or c.workspace_id != tenant.workspace.id:
             raise HTTPException(404, "Campaign not found")
     old_stage = lead.stage
+    old_consent = lead.marketing_consent
     for k, v in fields.items():
         if k == "tags":
             v = list(dict.fromkeys(v or []))
@@ -166,6 +171,8 @@ def _apply(db: Session, tenant: TenantContext, lead: Lead, fields: dict) -> None
         setattr(lead, k, v)
     if lead.value is not None and not lead.currency:
         raise HTTPException(422, "Choose a currency for the value")
+    if "marketing_consent" in fields and lead.marketing_consent != old_consent:
+        _record_consent(db, lead, lead.marketing_consent, "manual", actor=tenant.user.id)
     if "stage" in fields and fields["stage"] != old_stage:
         lead.won_at = datetime.now(UTC) if lead.stage == "won" else None
         if lead.stage != "lost":
@@ -177,6 +184,21 @@ def _apply(db: Session, tenant: TenantContext, lead: Lead, fields: dict) -> None
             details={"from": old_stage, "to": lead.stage},
             actor=tenant.user.id,
         )
+
+
+def _record_consent(db, lead: Lead, agreed: bool, source: str, actor=None) -> None:
+    """Keep proof of when and how consent was given or withdrawn."""
+    lead.marketing_consent = agreed
+    lead.consent_at = datetime.now(UTC) if agreed else None
+    lead.consent_source = source if agreed else None
+    _activity(
+        db,
+        lead,
+        "consent",
+        "Agreed to marketing messages" if agreed else "Marketing consent withdrawn",
+        details={"agreed": agreed, "source": source},
+        actor=actor,
+    )
 
 
 # --- Leads -----------------------------------------------------------------------------------
@@ -337,6 +359,14 @@ def import_leads(
             break
         row = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
         data = {k: row.get(k) or None for k in ("name", "email", "phone", "company", "interest")}
+        consent = (row.get("consent") or row.get("marketing_consent") or "").lower() in (
+            "yes",
+            "y",
+            "true",
+            "1",
+        )
+        tags = [t.strip()[:40] for t in (row.get("tags") or "").replace(",", ";").split(";")]
+        tags = list(dict.fromkeys(t for t in tags if t))[:10]
         stage = row.get("stage") or "new"
         if stage not in LEAD_STAGES:
             stage = "new"
@@ -383,12 +413,15 @@ def import_leads(
             interest=checked.interest or "",
             value=checked.value,
             currency=checked.currency if checked.value is not None else None,
-            tags=[],
+            tags=tags,
             owner_user_id=tenant.user.id,
         )
         if lead.value is not None and (not lead.currency or lead.currency not in CURRENCIES):
             lead.value, lead.currency = None, None
         db.add(lead)
+        if consent:
+            db.flush()  # the consent record needs the lead's id
+            _record_consent(db, lead, True, "import", actor=tenant.user.id)
         created += 1
     db.flush()
     _audit(db, tenant, "lead.imported", tenant.workspace.id, {"created": created})
@@ -407,9 +440,12 @@ def get_lead(
         .order_by(LeadActivity.created_at.desc())
         .limit(200)
     )
+    from app.modules.messaging.router import lead_blocked
+
     return {
         "lead": LeadOut.model_validate(lead).model_dump(mode="json"),
         "activities": [ActivityOut.model_validate(a).model_dump(mode="json") for a in acts],
+        "do_not_contact": lead_blocked(db, lead),
     }
 
 
@@ -665,6 +701,8 @@ def submit_public_form(
         interest=body.message,
         tags=[],
         marketing_consent=body.consent,
+        consent_at=datetime.now(UTC) if body.consent else None,
+        consent_source="web_form" if body.consent else None,
     )
     db.add(lead)
     db.flush()

@@ -15,6 +15,8 @@ export type Lead = {
   next_follow_up: string | null;
   campaign_id: string | null;
   marketing_consent: boolean;
+  consent_at?: string | null;
+  consent_source?: string | null;
   won_at: string | null;
   lost_reason: string | null;
   created_at: string;

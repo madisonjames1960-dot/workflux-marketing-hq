@@ -23,6 +23,7 @@ from app.modules.identity.router import router as auth_router
 from app.modules.integrations.profiles import router as social_profiles_router
 from app.modules.integrations.router import router as integrations_router
 from app.modules.library.router import router as library_router
+from app.modules.messaging.router import router as messaging_router
 from app.modules.organizations.router import router as org_router
 from app.modules.platform.router import admin_router, customer_router
 from app.modules.protection.router import router as protection_router
@@ -121,6 +122,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router)
     app.include_router(content_router)
     app.include_router(crm_router)
+    app.include_router(messaging_router)
     app.include_router(lead_finder_router)
     app.include_router(social_profiles_router)
     app.include_router(integrations_router)
