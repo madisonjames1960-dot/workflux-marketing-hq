@@ -7,7 +7,7 @@ export function TextArea({
   hint,
   className = "",
   ...rest
-}: { label: string; hint?: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+}: { label: string; hint?: string; ref?: React.Ref<HTMLTextAreaElement> } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
   const id = useId();
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>

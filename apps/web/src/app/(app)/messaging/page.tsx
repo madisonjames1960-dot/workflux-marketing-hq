@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Audiences } from "@/components/messaging/Audiences";
+import { Campaigns } from "@/components/messaging/Campaigns";
 import { DoNotContact } from "@/components/messaging/DoNotContact";
 import { SendingAccounts } from "@/components/messaging/SendingAccounts";
 import type { MessagingOverview } from "@/lib/messagingTypes";
@@ -10,6 +11,7 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 const TABS = [
+  ["campaigns", "Campaigns"],
   ["audiences", "Audiences"],
   ["do-not-contact", "Do-not-contact list"],
   ["accounts", "Sending accounts"],
@@ -21,7 +23,7 @@ export default function MessagingPage() {
   const canEdit = role === "owner" || role === "admin" || role === "member";
   const canManage = role === "owner" || role === "admin";
   const overview = useApi<MessagingOverview>("/api/messaging/overview");
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>("audiences");
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>("campaigns");
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,6 +48,7 @@ export default function MessagingPage() {
           </button>
         ))}
       </div>
+      {tab === "campaigns" && <Campaigns canEdit={canEdit} />}
       {tab === "audiences" && <Audiences canEdit={canEdit} overview={overview.data} />}
       {tab === "do-not-contact" && <DoNotContact canAdd={canEdit} canRemove={canManage} onChange={overview.reload} />}
       {tab === "accounts" && <SendingAccounts canManage={canManage} />}

@@ -329,8 +329,22 @@ EMPLOYEES: tuple[Employee, ...] = (
                 {
                     "subject_lines": "list of 3 subject lines",
                     "preview_text": "max 90 characters",
-                    "body": "the email body in plain text with short paragraphs",
+                    "body": "the email body in plain text with short paragraphs; greet the "
+                    "reader with {{first_name|there}} (it is filled in with each person's "
+                    "first name); do not add an unsubscribe line (it is added for you)",
                     "call_to_action": "button text",
+                },
+            ),
+            TaskType(
+                "sms_campaign",
+                "SMS campaign",
+                "Short marketing SMS for your customer list.",
+                (TOPIC, GOAL),
+                {
+                    "messages": "list of 3 different SMS texts, each under 140 characters, "
+                    "plain letters only (no emoji, no special symbols, write NGN not the naira "
+                    "sign) so each fits in one SMS; may start with {{first_name|there}}; do not "
+                    "add an opt-out line (it is added for you)",
                 },
             ),
             TaskType(

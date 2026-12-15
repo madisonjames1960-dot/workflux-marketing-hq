@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { PageSpinner } from "@/components/ui/Spinner";
 import { ApiError, api } from "@/lib/api";
 import { KIND_LABEL, fmtDateTime, useRoles, type ContentItem } from "@/lib/contentTypes";
+import { CHANNEL_LABEL, type Campaign } from "@/lib/messagingTypes";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
@@ -15,6 +16,7 @@ export default function ApprovalsPage() {
   const { session } = useSession();
   const { canApprove } = useRoles(session?.organizations.find((o) => o.id === session.current_organization_id)?.role);
   const items = useApi<ContentItem[]>("/api/content?status=in_review");
+  const campaigns = useApi<Campaign[]>("/api/messaging/campaigns?status=in_review");
   const [comments, setComments] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -41,6 +43,29 @@ export default function ApprovalsPage() {
       </div>
       {!canApprove && <Alert tone="info">Only owners and admins can approve. You can see what is waiting.</Alert>}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
+      {campaigns.data && campaigns.data.length > 0 && (
+        <section className="flex flex-col gap-2" aria-labelledby="campaigns-waiting">
+          <h2 id="campaigns-waiting" className="text-lg font-semibold">
+            Email &amp; SMS campaigns
+          </h2>
+          <ul className="flex flex-col gap-2">
+            {campaigns.data.map((c) => (
+              <li key={c.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{c.name}</p>
+                  <p className="text-xs text-muted">
+                    {CHANNEL_LABEL[c.channel]} · {c.audience_name ?? "no audience"} · updated {fmtDateTime(c.updated_at)}
+                  </p>
+                </div>
+                <Link href={`/messaging/campaigns/${c.id}`} className="inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-500 px-4 text-sm font-semibold text-white hover:bg-brand-600">
+                  {canApprove ? "Review" : "View"}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <h2 className="mt-4 text-lg font-semibold">Content</h2>
+        </section>
+      )}
       {items.error && <Alert tone="error">{items.error}</Alert>}
       {!items.data ? (
         <PageSpinner />

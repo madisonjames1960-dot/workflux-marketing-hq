@@ -7,6 +7,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -36,6 +37,20 @@ SMS_PROVIDERS = ("twilio", "http_sms")
 PROVIDERS = EMAIL_PROVIDERS + SMS_PROVIDERS
 ROLES = ("primary", "backup")  # the backup is used only when the primary fails
 ACCOUNT_STATUSES = ("untested", "ok", "error")
+
+# draft -> in_review -> approved -> (stage 5) scheduled -> sending -> sent
+# A reviewer can send it back ("changes_requested"). Editing approved text starts review again.
+CAMPAIGN_STATUSES = (
+    "draft",
+    "in_review",
+    "changes_requested",
+    "approved",
+    "scheduled",
+    "sending",
+    "sent",
+    "cancelled",
+    "failed",
+)
 
 
 class Audience(UUIDPrimaryKey, Timestamps, Base):
@@ -128,6 +143,43 @@ class SendingAccount(UUIDPrimaryKey, Timestamps, Base):
     status: Mapped[str] = mapped_column(String(10), nullable=False, default="untested")
     last_tested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error: Mapped[str | None] = mapped_column(String(300))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+
+
+class MessageCampaign(UUIDPrimaryKey, Timestamps, Base):
+    """One email or SMS sent to an audience. What is sent is exactly what was approved."""
+
+    __tablename__ = "message_campaigns"
+    __table_args__ = (
+        CheckConstraint(f"channel IN {CHANNELS}", name="channel_valid"),
+        CheckConstraint(f"status IN {CAMPAIGN_STATUSES}", name="status_valid"),
+        Index("ix_message_campaigns_ws_status", "workspace_id", "status"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    channel: Mapped[str] = mapped_column(String(10), nullable=False)
+    audience_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("audiences.id", ondelete="SET NULL")
+    )
+    subject: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    body: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    sms_opt_out: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
+    review_note: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    # Short history for the screen: [{"action", "by", "at", "note"}]. The audit log keeps all.
+    history: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    approved_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )

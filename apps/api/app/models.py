@@ -17,7 +17,12 @@ from app.modules.identity.models import EmailToken, MfaRecoveryCode, User, UserM
 from app.modules.integrations.models import ConnectedAccount, PublishAttempt
 from app.modules.integrations.profiles import SocialProfile
 from app.modules.library.models import BrandAsset, KnowledgeChunk, KnowledgeDocument
-from app.modules.messaging.models import Audience, SendingAccount, Suppression
+from app.modules.messaging.models import (
+    Audience,
+    MessageCampaign,
+    SendingAccount,
+    Suppression,
+)
 from app.modules.organizations.models import (
     Membership,
     Organization,
@@ -32,6 +37,7 @@ from app.modules.team.models import Invitation
 
 __all__ = [
     "Audience",
+    "MessageCampaign",
     "SendingAccount",
     "Suppression",
     "SocialProfile",

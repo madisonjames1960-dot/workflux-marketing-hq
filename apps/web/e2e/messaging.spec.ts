@@ -32,6 +32,7 @@ test("Email & SMS: consent, tags, audiences and the do-not-contact list", async 
   // Build an audience and watch the live count.
   await page.goto("/messaging");
   await expect(page.getByRole("heading", { name: "Email & SMS" })).toBeVisible();
+  await page.getByRole("tab", { name: "Audiences" }).click();
   await expect(page.getByText("1 of your 2 leads agreed to receive messages")).toBeVisible();
   await page.getByRole("button", { name: "New audience" }).click();
   await page.getByLabel("Name").fill("VIP customers");
