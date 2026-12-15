@@ -2,7 +2,10 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-import { ApiError, api, setCsrfToken, type Session } from "./api";
+import { Button } from "@/components/ui/Button";
+
+import { api, setCsrfToken, type Session } from "./api";
+import { loadSessionWithRetry } from "./sessionLoad";
 
 type SessionState = {
   session: Session | null;
@@ -41,6 +44,8 @@ export function wasSignedIn(): boolean {
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSessionState] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  // The server could not be reached after several tries. Not the same as "signed out".
+  const [unreachable, setUnreachable] = useState(false);
 
   const setSession = useCallback((s: Session | null) => {
     setCsrfToken(s?.csrf_token ?? null);
@@ -50,14 +55,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const s = await api<Session>("/api/auth/me");
+      const s = await loadSessionWithRetry(() => api<Session>("/api/auth/me"));
       setSession(s);
+      setUnreachable(false);
       return s;
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) {
-        setSession(null);
-        return null;
-      }
+      setUnreachable(true);
       throw e;
     } finally {
       setLoading(false);
@@ -80,6 +83,23 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     () => ({ session, loading, refresh, setSession, logout }),
     [session, loading, refresh, setSession, logout],
   );
+  if (unreachable && !session) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-4 px-6 text-center" role="alert">
+        <h1 className="text-lg font-semibold">Can&apos;t reach Marketing HQ right now</h1>
+        <p className="max-w-sm text-sm text-muted">Check your internet connection, then try again.</p>
+        <Button
+          loading={loading}
+          onClick={() => {
+            setLoading(true);
+            refresh().catch(() => setLoading(false));
+          }}
+        >
+          Try again
+        </Button>
+      </main>
+    );
+  }
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

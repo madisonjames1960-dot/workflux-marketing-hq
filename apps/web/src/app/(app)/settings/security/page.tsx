@@ -10,7 +10,13 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import { ApiError, api } from "@/lib/api";
 import { useSession } from "@/lib/session";
 
-type Status = { enabled: boolean; method: "email"; email: string };
+type Status = {
+  enabled: boolean;
+  method: "email";
+  email: string;
+  remembered_devices: number;
+  this_device_remembered: boolean;
+};
 
 export default function SecurityPage() {
   const { session, refresh } = useSession();
@@ -156,6 +162,37 @@ export default function SecurityPage() {
                 </Button>
               </div>
             </form>
+          )}
+        </Card>
+      )}
+
+      {status?.enabled && (
+        <Card
+          title="Remembered devices"
+          description={
+            status.remembered_devices === 0
+              ? "No device is remembered. To skip the code on a device, tick “Remember this device” when you enter your code."
+              : `${status.remembered_devices} ${status.remembered_devices === 1 ? "device skips" : "devices skip"} the code for 30 days after you ticked “Remember this device”. ${
+                  status.this_device_remembered ? "This device is one of them." : "This device is not."
+                } Your password is still needed.`
+          }
+        >
+          {status.remembered_devices > 0 && (
+            <div>
+              <Button
+                variant="secondary"
+                loading={busy}
+                onClick={async () => {
+                  const ok = await run(() => api("/api/auth/devices/forget-all", { method: "POST" }).then(() => true));
+                  if (ok) {
+                    await load();
+                    setNotice("All devices were forgotten. Each one will ask for a code at the next sign-in.");
+                  }
+                }}
+              >
+                Forget all devices
+              </Button>
+            </div>
           )}
         </Card>
       )}

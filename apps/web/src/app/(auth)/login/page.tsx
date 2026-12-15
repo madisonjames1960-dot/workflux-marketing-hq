@@ -17,6 +17,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [remember, setRemember] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -56,7 +57,7 @@ export default function LoginPage() {
     setError(null);
     setBusy(true);
     try {
-      const s = await api<Session>("/api/auth/mfa/verify", { method: "POST", body: { code } });
+      const s = await api<Session>("/api/auth/mfa/verify", { method: "POST", body: { code, remember_device: remember } });
       setSession(s);
       router.replace(homeFor(s));
     } catch (err) {
@@ -89,6 +90,21 @@ export default function LoginPage() {
           value={code}
           onChange={(e) => setCode(e.target.value)}
         />
+        <label className="flex items-start gap-3 text-sm">
+          <input
+            type="checkbox"
+            name="remember_device"
+            className="mt-0.5 h-5 w-5"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+          />
+          <span>
+            <span className="font-medium">Remember this device for 30 days</span>
+            <span className="block text-muted">
+              You&apos;ll still enter your password, but not a code. Don&apos;t tick this on a shared computer.
+            </span>
+          </span>
+        </label>
         <Button type="submit" loading={busy} full>
           Verify
         </Button>

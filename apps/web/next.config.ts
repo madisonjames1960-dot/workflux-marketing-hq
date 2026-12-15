@@ -13,8 +13,26 @@ const securityHeaders = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'" },
 ];
 
+// The app lives at marketing-hq.site. The old vercel.app address sends people there, so the
+// sign-in cookie (which belongs to one address) is always the same one. /api/* is left alone,
+// so anything that calls the API on the old address (e.g. a webhook) keeps working.
+// Preview deployments have other vercel.app names and are not affected.
+const MAIN_ORIGIN = "https://marketing-hq.site";
+const OLD_HOSTS = ["workflux-marketing-hq.vercel.app"];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return OLD_HOSTS.flatMap((host) => [
+      { source: "/", has: [{ type: "host" as const, value: host }], destination: `${MAIN_ORIGIN}/`, permanent: false },
+      {
+        source: "/:path((?!api(?:/|$)).+)",
+        has: [{ type: "host" as const, value: host }],
+        destination: `${MAIN_ORIGIN}/:path`,
+        permanent: false,
+      },
+    ]);
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }];
   },
