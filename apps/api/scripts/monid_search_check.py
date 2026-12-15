@@ -36,6 +36,11 @@ except monid.MonidError as exc:
             if isinstance(body, dict) and k in body:
                 print(f"{k}:", str(body[k])[:200])
         pr = body.get("providerResponse") if isinstance(body, dict) else None
+        err = (pr or {}).get("error")
+        if isinstance(err, dict):
+            for k, v in err.items():
+                print(f"providerResponse.error.{k}:", str(v)[:300])
+        print("createdAt/completedAt:", body.get("createdAt"), body.get("completedAt"))
         print("providerResponse:", {k: (v if k == "httpStatus" else type(v).__name__) for k, v in (pr or {}).items()})
         out = body.get("output") if isinstance(body, dict) else None
         print("output type:", type(out).__name__, "keys:", sorted(out) if isinstance(out, dict) else "-")
