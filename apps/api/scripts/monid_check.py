@@ -66,7 +66,7 @@ def main() -> int:
         print("MONID_API_KEY does not start with monid_live_. Check the key.")
         return 1
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
-    with httpx.Client(base_url=BASE, headers=headers, timeout=60) as c:
+    with httpx.Client(base_url=BASE, headers=headers, timeout=150) as c:
         r = c.get("/auth/whoami")
         print(f"=== whoami: HTTP {r.status_code} (details hidden)")
         if r.status_code != 200:
