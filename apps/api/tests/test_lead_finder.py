@@ -340,10 +340,30 @@ def test_rejected_key_marks_the_connection_and_blocks_new_searches(api, db, moni
     assert r.status_code == 400 and "needs checking" in r.json()["detail"]
 
 
-def test_monid_outage_is_tried_again_later(api, db, monid_net):
+@pytest.mark.parametrize(
+    "answer",
+    [
+        httpx.Response(503, json={}),
+        # What Monid really sent on 2026-12-15 when its free people search was down.
+        httpx.Response(
+            502,
+            json={
+                "status": "COMPLETED",
+                "resultCount": 0,
+                "billedUnits": 0,
+                "output": None,
+                "providerResponse": {
+                    "httpStatus": 502,
+                    "error": {"error": {"code": "unavailable", "message": "Retry later."}},
+                },
+            },
+        ),
+    ],
+)
+def test_monid_outage_is_tried_again_later(api, db, monid_net, answer):
     s = register(api, "a@mamaput.ng")
     ready(api, s, monid_net)
-    monid_net["answers"].append(httpx.Response(503, json={}))
+    monid_net["answers"].append(answer)
     job_id = search(api, s).json()["id"]
     assert run_queue(db, org_of(s)) == ["queued"]
     assert "not answering" in api.get(f"/api/lead-finder/searches/{job_id}").json()["error"]
@@ -439,3 +459,16 @@ def test_lead_with_only_a_linkedin_link_can_be_added_and_edited(api):
 
     header = api.get("/api/leads/export.csv").text.splitlines()[0]
     assert "job_title" in header and "linkedin_url" in header
+
+
+def test_ai_task_lists_show_a_summary_not_the_people(api, db, monid_net):
+    s = register(api, "a@mamaput.ng")
+    ready(api, s, monid_net)
+    monid_net["answers"].append(run_answer([ADA]))
+    job_id = search(api, s).json()["id"]
+    run_queue(db, org_of(s))
+    for r in (api.get("/api/ai/jobs?employee=crm"), api.get(f"/api/ai/jobs/{job_id}")):
+        text = r.text
+        assert r.status_code == 200 and "Ada Obi" not in text and "linkedin" not in text
+    job = api.get(f"/api/ai/jobs/{job_id}").json()
+    assert job["output"]["people_found"] == 1 and job["task_type"] == "find_new_leads"

@@ -14,7 +14,7 @@ import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
 
 export type Account = { id: string; provider: string; name: string; status: "active" | "error" | "disabled"; last_error: string | null; target: string | null; created_at: string };
-type Overview = { accounts: Account[]; available: { provider: string; label: string; ready: boolean; note?: string }[] };
+type Overview = { accounts: Account[]; lead_finder: Account | null; available: { provider: string; label: string; ready: boolean; note?: string }[] };
 
 const STATUS = { active: ["Working", "green"], error: ["Problem", "red"], disabled: ["Switched off", "neutral"] } as const;
 
@@ -25,6 +25,7 @@ export default function IntegrationsPage() {
   const data = useApi<Overview>("/api/integrations");
   const [hook, setHook] = useState({ name: "Zapier", url: "" });
   const [secret, setSecret] = useState<string | null>(null);
+  const [monidKey, setMonidKey] = useState("");
   const [msg, setMsg] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
 
   useEffect(() => {
@@ -100,6 +101,63 @@ export default function IntegrationsPage() {
           </ul>
         )}
       </Card>
+
+      {canManage && (
+        <Card title="Monid (find new leads)" description="Your own Monid key lets Ngozi find people for you on the Leads page. Each business uses its own key and free searches.">
+          {data.data.lead_finder ? (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm">Connected · {data.data.lead_finder.target}</span>
+                <Badge tone={STATUS[data.data.lead_finder.status][1]}>{STATUS[data.data.lead_finder.status][0]}</Badge>
+              </div>
+              {data.data.lead_finder.last_error && <p className="text-xs text-red-700">{data.data.lead_finder.last_error}</p>}
+              <div className="flex flex-wrap gap-2">
+                <Button variant="secondary" onClick={() => run(async () => {
+                  const r = await api<{ ok: boolean; message: string }>(`/api/integrations/${data.data!.lead_finder!.id}/test`, { method: "POST" });
+                  setTimeout(() => setMsg({ tone: r.ok ? "success" : "error", text: r.message }), 0);
+                })}>
+                  Test
+                </Button>
+                <Button variant="ghost" onClick={() => run(() => api(`/api/integrations/${data.data!.lead_finder!.id}`, { method: "DELETE" }), "Monid key removed.")}>
+                  Remove
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm text-muted">
+              Not connected. Create a free key at{" "}
+              <a href="https://app.monid.ai" target="_blank" rel="noopener noreferrer" className="font-semibold underline">
+                app.monid.ai
+              </a>
+              , then paste it here.
+            </p>
+          )}
+          <form
+            className="mt-4 flex flex-col gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                await api("/api/integrations/monid", { method: "PUT", body: { api_key: monidKey.trim() } });
+                setMonidKey("");
+              }, "Monid key checked and saved.");
+            }}
+          >
+            <TextField
+              label={data.data.lead_finder ? "Replace the key" : "Monid key"}
+              hint="Starts with monid_live_. It is stored encrypted and never shown again."
+              type="password"
+              autoComplete="off"
+              spellCheck={false}
+              required
+              minLength={10}
+              maxLength={300}
+              value={monidKey}
+              onChange={(e) => setMonidKey(e.target.value)}
+            />
+            <Button type="submit">{data.data.lead_finder ? "Save new key" : "Connect Monid"}</Button>
+          </form>
+        </Card>
+      )}
 
       {canManage && (
         <Card title="Facebook Page" description="Post approved content straight to your Facebook Page.">

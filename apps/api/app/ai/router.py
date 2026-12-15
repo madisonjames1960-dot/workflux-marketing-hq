@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -34,6 +34,16 @@ class JobOut(BaseModel):
     task_type: str | None = None
     parent_job_id: uuid.UUID | None = None
     input: dict | None = None
+
+    @model_validator(mode="after")
+    def _hide_found_people(self):
+        # People found with Monid are shown only on the Leads page, to owners and admins.
+        if self.kind == "find_leads" and self.output:
+            self.output = {
+                "people_found": self.output.get("found", 0),
+                "next_step": "Open Leads, then Find new leads, to choose who to save.",
+            }
+        return self
 
 
 class BrandReviewIn(BaseModel):

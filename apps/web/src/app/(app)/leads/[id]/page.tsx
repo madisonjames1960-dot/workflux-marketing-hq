@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { safeLinkedIn } from "@/components/crm/LeadFinder";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -61,6 +62,8 @@ export default function LeadPage() {
             phone: draft.phone?.trim() || null,
             email: draft.email?.trim() || null,
             company: draft.company?.trim() || null,
+            job_title: draft.job_title?.trim() || null,
+            linkedin_url: draft.linkedin_url?.trim() || null,
             stage: draft.stage,
             interest: draft.interest,
             value: draft.value ? String(draft.value) : null,
@@ -92,6 +95,11 @@ export default function LeadPage() {
         <p className="text-xs text-muted">
           {SOURCE_LABEL[lead.source]} · added {new Date(lead.created_at).toLocaleDateString()} · {lead.marketing_consent ? "agreed to marketing messages" : "no marketing consent"}
         </p>
+        {safeLinkedIn(lead.linkedin_url) && (
+          <a href={safeLinkedIn(lead.linkedin_url)!} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-600 underline">
+            LinkedIn profile
+          </a>
+        )}
       </div>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
 
@@ -103,6 +111,8 @@ export default function LeadPage() {
             <TextField label="Phone" type="tel" maxLength={40} value={draft.phone ?? ""} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} />
             <TextField label="Email" type="email" maxLength={320} value={draft.email ?? ""} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
             <TextField label="Company (optional)" maxLength={200} value={draft.company ?? ""} onChange={(e) => setDraft({ ...draft, company: e.target.value })} />
+            <TextField label="Job title (optional)" maxLength={200} value={draft.job_title ?? ""} onChange={(e) => setDraft({ ...draft, job_title: e.target.value })} />
+            <TextField label="LinkedIn link (optional)" maxLength={300} value={draft.linkedin_url ?? ""} onChange={(e) => setDraft({ ...draft, linkedin_url: e.target.value })} />
             <TextField label="Next follow-up" type="date" value={draft.next_follow_up ?? ""} onChange={(e) => setDraft({ ...draft, next_follow_up: e.target.value })} />
             <TextField label="Deal value (optional)" inputMode="decimal" value={draft.value ?? ""} onChange={(e) => setDraft({ ...draft, value: e.target.value.replace(/[^0-9.]/g, "") })} />
             <SelectField

@@ -100,6 +100,14 @@ export default function EmployeePage() {
       {!emp.enabled && <Alert tone="warning">This AI employee is switched off for this workspace.</Alert>}
       {message && <Alert tone={message.tone}>{message.text}</Alert>}
 
+      {emp.code === "crm" && canManage && emp.enabled && (
+        <Card title="Find new leads" description="Describe the people you want. Ngozi searches with your own Monid key, and you choose who to save as leads.">
+          <Link href="/leads?tab=find" className="inline-flex min-h-11 items-center rounded-lg bg-brand-500 px-4 text-sm font-medium text-white hover:bg-brand-600">
+            Find new leads
+          </Link>
+        </Card>
+      )}
+
       {canRun && emp.enabled && (
         <Card title="Give a task">
           {emp.tasks.length > 1 && (

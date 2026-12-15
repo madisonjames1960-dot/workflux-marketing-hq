@@ -4,6 +4,8 @@ export type Lead = {
   email: string | null;
   phone: string | null;
   company: string | null;
+  job_title: string | null;
+  linkedin_url: string | null;
   source: string;
   stage: "new" | "contacted" | "qualified" | "proposal" | "won" | "lost";
   interest: string;
@@ -43,5 +45,6 @@ export const SOURCES = [
   ["ads", "Ads"],
   ["import", "Imported"],
   ["other", "Other"],
+  ["found_by_ai", "Found with Monid"],
 ].map(([value, label]) => ({ value, label }));
 export const SOURCE_LABEL: Record<string, string> = Object.fromEntries(SOURCES.map((s) => [s.value, s.label]));
