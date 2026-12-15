@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 
 import { PwaSetup } from "@/components/PwaSetup";
-import { WakeGate } from "@/components/WakeGate";
+import { ServerWakeBanner } from "@/components/ServerWake";
 import { SessionProvider } from "@/lib/session";
 
 import "./globals.css";
@@ -24,9 +24,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body className="min-h-screen font-sans antialiased">
-        <WakeGate>
-          <SessionProvider>{children}</SessionProvider>
-        </WakeGate>
+        <SessionProvider>{children}</SessionProvider>
+        <ServerWakeBanner />
         <PwaSetup />
       </body>
     </html>

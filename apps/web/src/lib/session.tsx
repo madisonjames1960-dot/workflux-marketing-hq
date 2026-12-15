@@ -16,12 +16,35 @@ type SessionState = {
 
 const SessionContext = createContext<SessionState | null>(null);
 
+// A hint (not the session itself, which stays in an HttpOnly cookie) that this browser
+// was signed in last time. Lets "/" send new visitors to the login page at once, without
+// waiting for a sleeping server.
+const SIGNED_IN_HINT = "wmhq_signed_in";
+
+function rememberSignedIn(on: boolean) {
+  try {
+    if (on) localStorage.setItem(SIGNED_IN_HINT, "1");
+    else localStorage.removeItem(SIGNED_IN_HINT);
+  } catch {
+    /* storage blocked (private mode): the app still works, "/" just waits for the server */
+  }
+}
+
+export function wasSignedIn(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_HINT) === "1";
+  } catch {
+    return true; // unknown: safer to check with the server
+  }
+}
+
 export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [session, setSessionState] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
   const setSession = useCallback((s: Session | null) => {
     setCsrfToken(s?.csrf_token ?? null);
+    rememberSignedIn(s !== null);
     setSessionState(s);
   }, []);
 

@@ -1,6 +1,10 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ApiError, api, setCsrfToken } from "@/lib/api";
+import { __setAwakeForTests } from "@/lib/serverWake";
+
+// These tests are about the request itself; the server counts as awake.
+beforeAll(() => __setAwakeForTests(true));
 
 function mockFetch(status: number, body: unknown, headers: Record<string, string> = {}) {
   const fn = vi.fn().mockResolvedValue(

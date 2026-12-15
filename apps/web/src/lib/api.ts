@@ -6,6 +6,8 @@
  *   It is sent as X-CSRF-Token on every POST/PUT/PATCH/DELETE.
  */
 
+import { whenAwake } from "./serverWake";
+
 export type OrganizationSummary = {
   id: string;
   name: string;
@@ -79,6 +81,7 @@ function labelFor(field: string): string {
 export async function upload<T>(path: string, form: FormData): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
   if (csrfToken) headers["X-CSRF-Token"] = csrfToken;
+  await whenAwake();
   let response: Response;
   try {
     response = await fetch(path, { method: "POST", headers, credentials: "same-origin", body: form });
@@ -102,6 +105,7 @@ export async function api<T>(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
 
+  await whenAwake();
   let response: Response;
   try {
     response = await fetch(path, {

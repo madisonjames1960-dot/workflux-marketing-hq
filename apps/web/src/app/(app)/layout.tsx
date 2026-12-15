@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { Logo } from "@/components/ui/Logo";
 import { ApiError } from "@/lib/api";
-import { PageSpinner } from "@/components/ui/Spinner";
+import { LoadingOrWaking } from "@/components/ServerWake";
 import { api, type Session } from "@/lib/api";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { NAV, SETTINGS_NAV, type NavItem } from "@/lib/nav";
@@ -106,7 +106,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     else if (session.mfa_required || !session.current_organization_id) router.replace(homeFor(session));
   }, [loading, session, router]);
 
-  if (loading || !session || !session.current_organization_id) return <PageSpinner />;
+  if (loading || !session || !session.current_organization_id) return <LoadingOrWaking />;
   const current = session.organizations.find((o) => o.id === session.current_organization_id);
 
   async function switchTo(id: string) {

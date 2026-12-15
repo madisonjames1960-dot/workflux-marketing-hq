@@ -42,7 +42,7 @@ test("Social accounts can be added by username", async ({ page }) => {
   await expect(page.getByText(/doesn't look like a X \(Twitter\) username/)).toBeVisible();
 });
 
-test("sleeping server shows our own wake-up screen, then the app", async ({ page }) => {
+test("sleeping server: pages open at once, a small note explains the wait", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/health", async (route) => {
     calls += 1;
@@ -52,10 +52,31 @@ test("sleeping server shows our own wake-up screen, then the app", async ({ page
     }
     return route.continue();
   });
-  await page.goto("/login");
-  await expect(page.getByRole("heading", { name: "Waking up your marketing team…" })).toBeVisible();
+  // A new visitor to "/" goes straight to the login form, without waiting for the server.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Email")).toBeVisible({ timeout: 3_000 });
+  await expect(page.getByText(/Connecting to the server/)).toBeVisible();
   await expect(page.getByText("host loading page")).toHaveCount(0);
-  await expect(page.getByLabel("Email")).toBeVisible({ timeout: 20_000 });
+  // Once the server answers, the note goes away.
+  await expect(page.getByText(/Connecting to the server/)).toHaveCount(0, { timeout: 20_000 });
+});
+
+test("sleeping server: signed-in pages show our own wake-up screen, then the app", async ({ page }) => {
+  await register(page, { name: "Bisi Adeyemi", email: email("wake"), org: "Mama Put Kitchen" });
+  let calls = 0;
+  await page.route("**/api/health", async (route) => {
+    calls += 1;
+    if (calls <= 2) {
+      await new Promise((r) => setTimeout(r, 1800));
+      return route.fulfill({ status: 503, contentType: "text/html", body: "<html>host loading page</html>" });
+    }
+    return route.continue();
+  });
+  await page.goto("/overview");
+  await expect(page.getByRole("heading", { name: "Waking up your marketing team…" })).toBeVisible();
+  await expect(page.getByText(/Connecting to the server/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible({ timeout: 20_000 });
 });
 
 test("installable on the home screen", async ({ page }) => {

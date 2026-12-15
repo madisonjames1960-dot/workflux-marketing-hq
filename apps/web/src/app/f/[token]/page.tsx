@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
 import { TextField } from "@/components/ui/Field";
 import { TextArea } from "@/components/ui/Inputs";
+import { whenAwake } from "@/lib/serverWake";
 
 /** Public contact form (no login). Each message becomes a lead for the business. */
 export default function PublicFormPage() {
@@ -19,7 +20,8 @@ export default function PublicFormPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    fetch(`/api/public/forms/${encodeURIComponent(token)}`)
+    whenAwake()
+      .then(() => fetch(`/api/public/forms/${encodeURIComponent(token)}`))
       .then((r) => (r.ok ? r.json() : Promise.reject()))
       .then(setInfo)
       .catch(() => setMissing(true));
@@ -33,6 +35,7 @@ export default function PublicFormPage() {
     if (f.phone.trim()) body.phone = f.phone.trim();
     if (f.email.trim()) body.email = f.email.trim();
     try {
+      await whenAwake();
       const r = await fetch(`/api/public/forms/${encodeURIComponent(token)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const data = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Please check your details and try again.");
