@@ -24,6 +24,7 @@ from app.core.tenancy import set_tenant_context
 from app.modules.audit.service import record_event
 from app.modules.business.catalog import CURRENCIES
 from app.modules.content.models import Campaign
+from app.modules.crm import linkedin
 from app.modules.crm.models import (
     LEAD_SOURCES,
     LEAD_STAGES,
@@ -52,6 +53,7 @@ def Text(max_length: int, min_length: int = 0):  # noqa: N802
 
 
 Phone = Annotated[str, Field(max_length=40, pattern=r"^[0-9+()\-\s.]{5,40}$")]
+LinkedIn = Annotated[str, Field(max_length=500), AfterValidator(linkedin.normalize)]
 
 
 class _In(BaseModel):
@@ -63,6 +65,8 @@ class LeadIn(_In):
     email: EmailStr | None = None
     phone: Phone | None = None
     company: Text(200) | None = None
+    job_title: Text(200) | None = None
+    linkedin_url: LinkedIn | None = None
     source: Literal[LEAD_SOURCES] | None = None  # type: ignore[valid-type]
     stage: Literal[LEAD_STAGES] | None = None  # type: ignore[valid-type]
     interest: Text(4000) | None = None
@@ -82,6 +86,8 @@ class LeadOut(BaseModel):
     email: str | None
     phone: str | None
     company: str | None
+    job_title: str | None = None
+    linkedin_url: str | None = None
     source: str
     stage: str
     interest: str
@@ -241,8 +247,8 @@ def create_lead(
     fields = body.model_dump(exclude_unset=True)
     if not fields.get("name"):
         raise HTTPException(422, "Name is required")
-    if not fields.get("email") and not fields.get("phone"):
-        raise HTTPException(422, "Add an email or a phone number")
+    if not (fields.get("email") or fields.get("phone") or fields.get("linkedin_url")):
+        raise HTTPException(422, "Add an email, a phone number or a LinkedIn link")
     lead = Lead(
         organization_id=tenant.organization.id,
         workspace_id=tenant.workspace.id,
@@ -269,6 +275,8 @@ def export_leads(tenant=Depends(require_permission("org.manage")), db: Session =
         "email",
         "phone",
         "company",
+        "job_title",
+        "linkedin_url",
         "source",
         "stage",
         "interest",
@@ -417,8 +425,8 @@ def update_lead(
     if "name" in fields and not fields["name"]:
         raise HTTPException(422, "Name is required")
     _apply(db, tenant, lead, fields)
-    if not lead.email and not lead.phone:
-        raise HTTPException(422, "Keep an email or a phone number")
+    if not (lead.email or lead.phone or lead.linkedin_url):
+        raise HTTPException(422, "Keep an email, a phone number or a LinkedIn link")
     db.flush()
     _audit(db, tenant, "lead.updated", lead.id, {"fields": sorted(fields)})
     out = LeadOut.model_validate(lead)

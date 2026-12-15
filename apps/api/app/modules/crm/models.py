@@ -49,6 +49,7 @@ class Lead(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("value IS NULL OR value >= 0", name="value_positive"),
         Index("ix_leads_ws_stage", "workspace_id", "stage"),
         Index("ix_leads_ws_follow_up", "workspace_id", "next_follow_up"),
+        Index("ix_leads_ws_linkedin", "workspace_id", "linkedin_url"),
     )
 
     organization_id: Mapped[uuid.UUID] = mapped_column(
@@ -61,6 +62,9 @@ class Lead(UUIDPrimaryKey, Timestamps, Base):
     email: Mapped[str | None] = mapped_column(String(320))
     phone: Mapped[str | None] = mapped_column(String(40))
     company: Mapped[str | None] = mapped_column(String(200))
+    job_title: Mapped[str | None] = mapped_column(String(200))
+    # Always stored in one form (see crm.linkedin), so duplicates can be found.
+    linkedin_url: Mapped[str | None] = mapped_column(String(300))
     source: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")
     stage: Mapped[str] = mapped_column(String(20), nullable=False, default="new")
     interest: Mapped[str] = mapped_column(Text, nullable=False, default="")

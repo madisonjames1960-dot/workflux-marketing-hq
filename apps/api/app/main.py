@@ -16,6 +16,7 @@ from app.core.config import get_settings
 from app.modules.analytics.router import router as analytics_router
 from app.modules.business.router import router as business_router
 from app.modules.content.router import router as content_router
+from app.modules.crm.finder import router as lead_finder_router
 from app.modules.crm.router import router as crm_router
 from app.modules.health.router import router as health_router
 from app.modules.identity.router import router as auth_router
@@ -120,6 +121,7 @@ def create_app() -> FastAPI:
     app.include_router(chat_router)
     app.include_router(content_router)
     app.include_router(crm_router)
+    app.include_router(lead_finder_router)
     app.include_router(social_profiles_router)
     app.include_router(integrations_router)
     app.include_router(analytics_router)
