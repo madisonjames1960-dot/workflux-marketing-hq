@@ -7,7 +7,7 @@ test("sending accounts: add SMTP, test it, add a backup, backup takes over", asy
   await page.goto("/messaging");
   await page.getByRole("tab", { name: "Sending accounts" }).click();
   await expect(page.getByText("No email account yet.")).toBeVisible();
-  await expect(page.getByText("Add your main account first.")).toBeVisible();
+  await expect(page.getByText("Add your main account first.")).toHaveCount(2); // email and SMS
 
   // Main account: SMTP, filled in with the quick-fill list.
   await page.getByRole("button", { name: "Add email account" }).click();
@@ -22,7 +22,7 @@ test("sending accounts: add SMTP, test it, add a backup, backup takes over", asy
   await page.getByLabel("Password").fill("app-password-123");
   await page.getByRole("button", { name: "Save account" }).click();
 
-  const main = page.getByTestId("account-primary");
+  const main = page.getByTestId("email-account-primary");
   await expect(main.getByText("Not tested yet")).toBeVisible();
   await expect(main.getByText("Mama Put Kitchen <mamaput@gmail.com>")).toBeVisible();
   await expect(main.getByText(/Free mailboxes/)).toBeVisible();
@@ -51,12 +51,47 @@ test("sending accounts: add SMTP, test it, add a backup, backup takes over", asy
   await page.getByRole("button", { name: "Resend", exact: true }).click();
   await page.getByLabel("Resend API key").fill("re_test_key");
   await page.getByRole("button", { name: "Save account" }).click();
-  await expect(page.getByTestId("account-backup").getByText("Resend")).toBeVisible();
+  await expect(page.getByTestId("email-account-backup").getByText("Resend")).toBeVisible();
   await expectNoSidewaysScroll(page);
 
   // Removing the main account: the backup takes over.
   await main.getByRole("button", { name: "Remove" }).click();
   await main.getByRole("button", { name: "Yes, remove" }).click();
-  await expect(page.getByTestId("account-primary").getByText("Resend")).toBeVisible();
+  await expect(page.getByTestId("email-account-primary").getByText("Resend")).toBeVisible();
   await expect(page.getByText("No backup yet (optional).")).toBeVisible();
+});
+
+test("SMS account: Twilio with a local sender, and a test SMS needs a number", async ({ page }) => {
+  await register(page, { name: "Bisi Adeyemi", email: email("sms"), org: "Mama Put Kitchen" });
+  await page.goto("/messaging");
+  await page.getByRole("tab", { name: "Sending accounts" }).click();
+  await page.getByRole("button", { name: "Add SMS account" }).click();
+  await page.getByLabel("Sender").fill("Mama Put Kitchen");
+  await page.getByLabel("Account SID").fill("AC" + "a".repeat(32));
+  await page.getByLabel("Auth Token").fill("b".repeat(32));
+  await page.getByRole("button", { name: "Save account" }).click();
+  await expect(page.getByText(/sender name of up to 11 letters/)).toBeVisible();
+  await page.getByLabel("Sender").fill("0809 000 1111");
+  await page.getByRole("button", { name: "Save account" }).click();
+
+  const card = page.getByTestId("sms-account-primary");
+  await expect(card.getByText("Twilio")).toBeVisible();
+  await expect(card.getByText("+2348090001111")).toBeVisible();
+  await expect(page.getByText("b".repeat(32))).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Send a test SMS" })).toBeDisabled();
+  await card.getByLabel("Phone for a test SMS").fill("0803 123 4567");
+  await expect(card.getByRole("button", { name: "Send a test SMS" })).toBeEnabled();
+
+  // Backup: another SMS company, with its key inside the message data and a fixed field.
+  await page.getByRole("button", { name: "Add backup account" }).last().click();
+  await page.getByRole("button", { name: "Other SMS company (HTTP API)" }).click();
+  await page.getByLabel("API address").fill("http://not-secure.example/sms");
+  await page.getByLabel("Where does the API key go?").selectOption("body");
+  await page.getByLabel("Key field name").fill("api_key");
+  await page.getByRole("button", { name: "Add a fixed field" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("type");
+  await page.getByLabel("Value", { exact: true }).fill("plain");
+  await page.getByRole("button", { name: "Save account" }).click();
+  await expect(page.getByText(/must start with https/)).toBeVisible();
+  await expectNoSidewaysScroll(page);
 });
