@@ -32,9 +32,19 @@ except monid.MonidError as exc:
     try:
         body = r.json()
         print("body keys:", sorted(body) if isinstance(body, dict) else type(body).__name__)
-        for k in ("error", "code", "message", "status", "reason"):
+        for k in ("error", "code", "message", "status", "reason", "resultCount", "billedUnits"):
             if isinstance(body, dict) and k in body:
                 print(f"{k}:", str(body[k])[:200])
+        pr = body.get("providerResponse") if isinstance(body, dict) else None
+        print("providerResponse:", {k: (v if k == "httpStatus" else type(v).__name__) for k, v in (pr or {}).items()})
+        out = body.get("output") if isinstance(body, dict) else None
+        print("output type:", type(out).__name__, "keys:", sorted(out) if isinstance(out, dict) else "-")
+        if isinstance(out, dict):
+            for k in ("error", "message", "code", "detail"):
+                if k in out:
+                    print(f"output.{k}:", str(out[k])[:300])
+        hints = body.get("hints") if isinstance(body, dict) else None
+        print("hints:", str(hints)[:400])
     except ValueError:
         print("body is not JSON, length", len(r.content))
     sys.exit(1)
