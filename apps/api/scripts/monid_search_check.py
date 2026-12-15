@@ -13,7 +13,31 @@ from app.modules.integrations import monid  # noqa: E402
 key = os.environ["MONID_API_KEY"].strip()
 monid.verify_key(key)
 print("key check: ok")
-people = monid.search_people(key, "marketing managers at restaurant companies in Lagos, Nigeria", 3)
+DESC = "marketing managers at restaurant companies in Lagos, Nigeria"
+try:
+    people = monid.search_people(key, DESC, 3)
+except monid.MonidError as exc:
+    print("search failed:", exc)
+    # Diagnose: status and Monid's error code only (no people's details exist in an error).
+    with monid._client(key, monid.SEARCH_TIMEOUT) as c:
+        r = c.post(
+            "/run",
+            json={
+                "provider": monid.SEARCH_PROVIDER,
+                "endpoint": monid.SEARCH_ENDPOINT,
+                "input": {"body": {"description": DESC, "limit": 3}},
+            },
+        )
+    print("raw status:", r.status_code)
+    try:
+        body = r.json()
+        print("body keys:", sorted(body) if isinstance(body, dict) else type(body).__name__)
+        for k in ("error", "code", "message", "status", "reason"):
+            if isinstance(body, dict) and k in body:
+                print(f"{k}:", str(body[k])[:200])
+    except ValueError:
+        print("body is not JSON, length", len(r.content))
+    sys.exit(1)
 print("people returned:", len(people))
 for i, p in enumerate(people):
     filled = sorted(k for k, v in p.items() if v)
