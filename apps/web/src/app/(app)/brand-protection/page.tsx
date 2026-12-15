@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { WebsiteHealth } from "@/components/protection/WebsiteHealth";
+
 import { Stat } from "@/components/analytics/Charts";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
@@ -177,6 +179,11 @@ export default function BrandProtectionPage() {
   const [form, setForm] = useState<{ domains: string[]; keywords: string[]; enabled: boolean } | null>(null);
   const [report, setReport] = useState({ kind: "reported_url", target: "", note: "" });
   const [msg, setMsg] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
+  const [tab, setTab] = useState<"copies" | "health">("copies");
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "health") setTab("health");
+  }, []);
 
   useEffect(() => {
     if (settings.data && !form) setForm({ domains: settings.data.domains, keywords: settings.data.keywords, enabled: settings.data.configured ? settings.data.enabled : true });
@@ -204,8 +211,31 @@ export default function BrandProtectionPage() {
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold">Brand Protection</h1>
-        <p className="mt-1 text-sm text-muted">Bayo, your Digital Supervisor, checks the internet every day for fake copies of your website and business.</p>
+        <p className="mt-1 text-sm text-muted">Bayo, your Digital Supervisor, checks the internet every day for fake copies of your website and business, and keeps an eye on your own website’s health.</p>
       </div>
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Brand Protection sections">
+        {(
+          [
+            ["copies", "Fake copies"],
+            ["health", "Website health"],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={tab === value}
+            onClick={() => setTab(value)}
+            className={`min-h-10 rounded-full px-4 text-sm ${tab === value ? "bg-brand-500 text-white" : "bg-slate-100"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "health" ? (
+        <WebsiteHealth canManage={canManage} onSetUp={() => setTab("copies")} />
+      ) : (
+      <>
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
       {!s.configured && <Alert tone="info">Add your website address below to start. The first check runs within a few minutes, then every day.</Alert>}
 
@@ -297,6 +327,8 @@ export default function BrandProtectionPage() {
         </Card>
       )}
       {!canManage && !s.configured && <Alert tone="info">Ask an owner or admin to set up Brand Protection.</Alert>}
+      </>
+      )}
     </div>
   );
 }

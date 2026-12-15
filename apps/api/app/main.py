@@ -29,6 +29,7 @@ from app.modules.messaging.public import router as messaging_public_router
 from app.modules.messaging.router import router as messaging_router
 from app.modules.organizations.router import router as org_router
 from app.modules.platform.router import admin_router, customer_router
+from app.modules.protection.health_router import router as website_health_router
 from app.modules.protection.router import router as protection_router
 from app.modules.team.router import router as team_router
 
@@ -134,6 +135,7 @@ def create_app() -> FastAPI:
     app.include_router(integrations_router)
     app.include_router(analytics_router)
     app.include_router(protection_router)
+    app.include_router(website_health_router)
     return app
 
 

@@ -33,7 +33,12 @@ from app.modules.organizations.models import (
     Workspace,
 )
 from app.modules.platform.models import PlatformAdmin, SupportAccessGrant
-from app.modules.protection.models import BrandThreat, ProtectionSettings, ThreatEvent
+from app.modules.protection.models import (
+    BrandThreat,
+    ProtectionSettings,
+    ThreatEvent,
+    WebsiteHealth,
+)
 from app.modules.team.models import Invitation
 
 __all__ = [
@@ -49,6 +54,7 @@ __all__ = [
     "AIUsageRecord",
     "AuditEvent",
     "BrandThreat",
+    "WebsiteHealth",
     "Campaign",
     "ProtectionSettings",
     "ThreatEvent",

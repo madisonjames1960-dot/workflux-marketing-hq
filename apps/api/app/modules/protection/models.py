@@ -103,3 +103,27 @@ class ThreatEvent(UUIDPrimaryKey, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("clock_timestamp()")
     )
+
+
+class WebsiteHealth(UUIDPrimaryKey, Timestamps, Base):
+    """The latest Website Health Check of one of the business's own domains."""
+
+    __tablename__ = "website_health"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "domain", name="uq_website_health_ws_domain"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = _org()
+    workspace_id: Mapped[uuid.UUID] = _ws()
+    domain: Mapped[str] = mapped_column(String(253), nullable=False)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    score: Mapped[int | None] = mapped_column(Integer)
+    # [{"key", "group", "label", "status": good|warn|bad|unknown, "found", "fix", "severity"}]
+    items: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    domain_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Typed in by the owner when the registry does not publish the date (some .ng names).
+    manual_domain_expiry: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ssl_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Which reminders were already emailed, e.g. "domain:2027-01-10:30".
+    alerts_sent: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    last_report_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

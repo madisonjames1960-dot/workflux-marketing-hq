@@ -198,3 +198,63 @@ def brand_threat_alert(
         link,
     )
     return EmailMessage(to, f"{title} · {BRAND}", html, text, "brand_threat_alert")
+
+
+def expiry_reminder(
+    to: str, name: str, workspace: str, what: str, domain: str, when: str, days: int, link: str
+) -> EmailMessage:
+    """what: "domain name" or "security certificate (SSL)"."""
+    if days < 0:
+        title = f"Your {what} for {domain} has expired"
+        lead = (
+            f"The {escape(what)} for <strong>{escape(domain)}</strong> expired on {escape(when)}."
+        )
+    else:
+        title = f"Your {what} for {domain} expires in {days} day{'s' if days != 1 else ''}"
+        lead = (
+            f"The {escape(what)} for <strong>{escape(domain)}</strong> expires on "
+            f"{escape(when)} ({days} day{'s' if days != 1 else ''} from now)."
+        )
+    tip = (
+        "Renew it with your domain registrar and turn on auto-renew. If a domain expires, "
+        "your website and email stop working, and someone else can buy the name."
+        if what == "domain name"
+        else "Ask your web host to renew it (most can renew it automatically). Without it, "
+        "browsers warn visitors that your site is not safe."
+    )
+    html = _layout(
+        title,
+        [f"Hi {escape(name)},", lead, escape(tip), f"Business: {escape(workspace)}"],
+        ("Open Website Health", link),
+        "You get this email because you are an owner or admin of this workspace.",
+    )
+    text = _text(
+        title, [f"Hi {name},", lead.replace("<strong>", "").replace("</strong>", ""), tip], link
+    )
+    return EmailMessage(to, f"{title} · {BRAND}", html, text, "expiry_reminder")
+
+
+def website_health_report(
+    to: str, name: str, workspace: str, rows: list[tuple[str, int, list[str]]], link: str
+) -> EmailMessage:
+    """rows: (domain, score out of 100, top problems in plain words)."""
+    title = "Your monthly website health report"
+    paras = [
+        f"Hi {escape(name)},",
+        f"Here is how the websites of <strong>{escape(workspace)}</strong> are doing:",
+    ]
+    lines = [f"Hi {name},", f"Website health for {workspace}:"]
+    for domain, score, problems in rows:
+        fix = "<br>".join("• " + escape(p) for p in problems[:5]) or "Nothing urgent to fix."
+        paras.append(f"<strong>{escape(domain)}</strong>: {score}/100<br>{fix}")
+        lines.append(f"{domain}: {score}/100")
+        lines += [f"  - {p}" for p in problems[:5]] or ["  Nothing urgent to fix."]
+    html = _layout(
+        title,
+        paras,
+        ("See the full report", link),
+        "You get this email because you are an owner or admin of this workspace.",
+    )
+    return EmailMessage(
+        to, f"{title} · {BRAND}", html, _text(title, lines, link), "website_health_report"
+    )

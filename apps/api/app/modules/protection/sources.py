@@ -156,6 +156,7 @@ def certificate_domains(keyword: str, days: int = 30) -> list[str]:
 @dataclass
 class Registration:
     created: datetime | None = None
+    expires: datetime | None = None
     registrar: str | None = None
     abuse_email: str | None = None
 
@@ -183,11 +184,17 @@ def registration(domain: str) -> Registration:
         return Registration()
     reg = Registration()
     for ev in data.get("events", []) or []:
-        if ev.get("eventAction") == "registration":
-            try:
-                reg.created = datetime.fromisoformat(str(ev["eventDate"]).replace("Z", "+00:00"))
-            except (KeyError, ValueError):
-                pass
+        action = ev.get("eventAction")
+        if action not in ("registration", "expiration"):
+            continue
+        try:
+            when = datetime.fromisoformat(str(ev["eventDate"]).replace("Z", "+00:00"))
+        except (KeyError, ValueError):
+            continue
+        if action == "registration":
+            reg.created = when
+        else:
+            reg.expires = when
     for ent in data.get("entities", []) or []:
         if "registrar" in (ent.get("roles") or []):
             reg.registrar = _vcard(ent, "fn")

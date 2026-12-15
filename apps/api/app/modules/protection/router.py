@@ -135,6 +135,16 @@ def save_settings(
             delay=timedelta(minutes=1),
             user_id=tenant.user.id,
         )
+    if domains:  # Website Health Check: first check in two minutes, then weekly
+        from app.modules.protection.health_router import ensure_weekly
+
+        ensure_weekly(
+            db,
+            tenant.organization.id,
+            tenant.workspace.id,
+            tenant.user.id,
+            first_run=datetime.now(UTC) + timedelta(minutes=2),
+        )
     record_event(
         db,
         action="brand_protection.settings_saved",

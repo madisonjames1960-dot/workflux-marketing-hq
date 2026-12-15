@@ -183,8 +183,15 @@ def setup_watch(api, s):
 
 
 def run_scans(db, org):
+    # Only brand scans: the weekly Website Health Check has its own tests.
+    set_tenant_context(db, org, None)
+    scans = list(db.scalars(select(AIJob.id).where(AIJob.kind == "brand_scan")))
     clear_tenant_context(db)
-    db.execute(AIJobQueue.__table__.update().values(run_after=func.now()))
+    db.execute(
+        AIJobQueue.__table__.update()
+        .where(AIJobQueue.job_id.in_(scans))
+        .values(run_after=func.now())
+    )
     out = []
     claimed = jobs.claim_next(db)
     if claimed:
