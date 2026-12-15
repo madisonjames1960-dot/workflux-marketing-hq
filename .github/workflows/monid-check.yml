@@ -25,7 +25,7 @@ jobs:
       - name: Check Monid endpoints
         env:
           MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
-          MONID_INSPECT: ""
+          MONID_INSPECT: "sft|/free/people/search-by-description"
           MONID_RUN_PROVIDER: ""
           MONID_RUN_ENDPOINT: ""
           MONID_RUN_INPUT: ""
