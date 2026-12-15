@@ -22,11 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install httpx==0.28.1
-      - name: Check Monid endpoints
+      - name: Run the app's own Monid search once
         env:
           MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
-          MONID_INSPECT: "sft|/free/people/search-by-description"
-          MONID_RUN_PROVIDER: "sft"
-          MONID_RUN_ENDPOINT: "/free/people/search-by-description"
-          MONID_RUN_INPUT: '{"body": {"description": "marketing managers at restaurant companies in Lagos, Nigeria", "limit": 2}}'
-        run: python scripts/monid_check.py
+        run: python scripts/monid_search_check.py
