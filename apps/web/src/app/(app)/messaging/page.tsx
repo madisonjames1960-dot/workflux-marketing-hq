@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { Audiences } from "@/components/messaging/Audiences";
 import { DoNotContact } from "@/components/messaging/DoNotContact";
+import { SendingAccounts } from "@/components/messaging/SendingAccounts";
 import type { MessagingOverview } from "@/lib/messagingTypes";
 import { useSession } from "@/lib/session";
 import { useApi } from "@/lib/useApi";
@@ -11,6 +12,7 @@ import { useApi } from "@/lib/useApi";
 const TABS = [
   ["audiences", "Audiences"],
   ["do-not-contact", "Do-not-contact list"],
+  ["accounts", "Sending accounts"],
 ] as const;
 
 export default function MessagingPage() {
@@ -44,11 +46,9 @@ export default function MessagingPage() {
           </button>
         ))}
       </div>
-      {tab === "audiences" ? (
-        <Audiences canEdit={canEdit} overview={overview.data} />
-      ) : (
-        <DoNotContact canAdd={canEdit} canRemove={canManage} onChange={overview.reload} />
-      )}
+      {tab === "audiences" && <Audiences canEdit={canEdit} overview={overview.data} />}
+      {tab === "do-not-contact" && <DoNotContact canAdd={canEdit} canRemove={canManage} onChange={overview.reload} />}
+      {tab === "accounts" && <SendingAccounts canManage={canManage} />}
     </div>
   );
 }

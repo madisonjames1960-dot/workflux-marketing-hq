@@ -6,7 +6,17 @@ Tenant data (RLS, migration 0023). Contacts are the existing leads; nothing is c
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, text
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,6 +28,14 @@ CHANNELS = ("email", "sms")
 # by the business. bounced and manual entries can be removed.
 SUPPRESSION_REASONS = ("unsubscribed", "stop_reply", "complained", "bounced", "manual")
 PERMANENT_REASONS = ("unsubscribed", "stop_reply", "complained")
+
+# How a business sends. Email: any SMTP server, the Resend API, or any HTTP email API.
+# SMS (stage 3): Twilio or any HTTP SMS API.
+EMAIL_PROVIDERS = ("smtp", "resend", "http_email")
+SMS_PROVIDERS = ("twilio", "http_sms")
+PROVIDERS = EMAIL_PROVIDERS + SMS_PROVIDERS
+ROLES = ("primary", "backup")  # the backup is used only when the primary fails
+ACCOUNT_STATUSES = ("untested", "ok", "error")
 
 
 class Audience(UUIDPrimaryKey, Timestamps, Base):
@@ -69,4 +87,47 @@ class Suppression(UUIDPrimaryKey, Base):
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=text("clock_timestamp()")
+    )
+
+
+class SendingAccount(UUIDPrimaryKey, Timestamps, Base):
+    """The business's own email or SMS sending account. Secrets are stored encrypted."""
+
+    __tablename__ = "sending_accounts"
+    __table_args__ = (
+        CheckConstraint(f"channel IN {CHANNELS}", name="channel_valid"),
+        CheckConstraint(f"provider IN {PROVIDERS}", name="provider_valid"),
+        CheckConstraint(f"role IN {ROLES}", name="role_valid"),
+        CheckConstraint(f"status IN {ACCOUNT_STATUSES}", name="status_valid"),
+        CheckConstraint(
+            "(channel = 'email' AND provider IN ('smtp', 'resend', 'http_email')) OR "
+            "(channel = 'sms' AND provider IN ('twilio', 'http_sms'))",
+            name="provider_matches_channel",
+        ),
+        CheckConstraint("hourly_limit BETWEEN 1 AND 5000", name="hourly_limit_range"),
+        CheckConstraint("daily_limit BETWEEN 1 AND 50000", name="daily_limit_range"),
+        UniqueConstraint("workspace_id", "channel", "role", name="uq_sending_accounts_ws_role"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    channel: Mapped[str] = mapped_column(String(10), nullable=False)
+    provider: Mapped[str] = mapped_column(String(20), nullable=False)
+    role: Mapped[str] = mapped_column(String(10), nullable=False)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    # Not secret: server address, port, sender name and address, field names.
+    config: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    # Password / API key / auth header value. Encrypted, never returned by the API.
+    secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    hourly_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=100)
+    daily_limit: Mapped[int] = mapped_column(Integer, nullable=False, default=500)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="untested")
+    last_tested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
