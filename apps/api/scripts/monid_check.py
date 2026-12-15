@@ -4,7 +4,8 @@ Reads the key from the MONID_API_KEY environment variable, or from the MONID_API
 apps/api/.env (git-ignored) when you run it on your own computer:
     cd apps/api
     python scripts/monid_check.py
-It never prints the key. It prints only Monid's own endpoint descriptions and, for the
+It never prints the key or money amounts. It prints only Monid's own endpoint descriptions and,
+for the
 optional single test run, the FIELD NAMES of the result and how many people came back,
 never anyone's name, email or other details.
 
@@ -70,8 +71,11 @@ def main() -> int:
         print(f"=== whoami: HTTP {r.status_code} (details hidden)")
         if r.status_code != 200:
             return 1
+        # The repo is public, so its logs are too: show the balance's field names, not amounts.
         r = c.get("/wallet/balance")
-        show("wallet balance", r, 800)
+        print(f"\n=== wallet balance: HTTP {r.status_code}, fields (no amounts):")
+        if r.status_code == 200:
+            print(json.dumps(shape(r.json()), indent=2)[:2000])
 
         provider = os.environ.get("MONID_RUN_PROVIDER", "").strip()
         endpoint = os.environ.get("MONID_RUN_ENDPOINT", "").strip()
@@ -82,10 +86,17 @@ def main() -> int:
             for pair in os.environ.get("MONID_INSPECT", "").split(";"):
                 if "|" in pair:
                     p, e = pair.split("|", 1)
-                    show(f"inspect {p} {e}", c.post("/inspect", json={"provider": p, "endpoint": e}), 12000)
+                    show(
+                        f"inspect {p} {e}",
+                        c.post("/inspect", json={"provider": p, "endpoint": e}),
+                        12000,
+                    )
             return 0
 
-        r = c.post("/run", json={"provider": provider, "endpoint": endpoint, "input": json.loads(run_input)})
+        r = c.post(
+            "/run",
+            json={"provider": provider, "endpoint": endpoint, "input": json.loads(run_input)},
+        )
         print(f"\n=== run: HTTP {r.status_code}")
         body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         run_id = body.get("runId") or body.get("id") or (body.get("run") or {}).get("id")
