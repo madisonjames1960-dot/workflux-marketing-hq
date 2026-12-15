@@ -323,13 +323,15 @@ def _queue_publish(db: Session, tenant: TenantContext, item: ContentItem) -> Non
 
 
 def set_publish_account(db: Session, tenant: TenantContext, account_id) -> None:
-    from app.modules.integrations.models import ConnectedAccount
+    from app.modules.integrations.models import PUBLISH_PROVIDERS, ConnectedAccount
 
     if account_id is None:
         return
     account = db.get(ConnectedAccount, account_id)
     if account is None or account.workspace_id != tenant.workspace.id:
         raise ContentError("Connection not found", 404)
+    if account.provider not in PUBLISH_PROVIDERS:
+        raise ContentError("This connection cannot post content")
 
 
 def history(db: Session, item: ContentItem) -> list[ContentReview]:

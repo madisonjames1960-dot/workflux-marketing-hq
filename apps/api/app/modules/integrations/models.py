@@ -10,7 +10,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.core.database import Base
 from app.core.models import Timestamps, UUIDPrimaryKey
 
-PROVIDERS = ("webhook", "facebook_page")
+# Where approved content can be posted.
+PUBLISH_PROVIDERS = ("webhook", "facebook_page")
+# Monid: the business's own key for finding new leads (never used for posting).
+PROVIDERS = (*PUBLISH_PROVIDERS, "monid")
 
 
 class ConnectedAccount(UUIDPrimaryKey, Timestamps, Base):
@@ -31,7 +34,8 @@ class ConnectedAccount(UUIDPrimaryKey, Timestamps, Base):
     )
     provider: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    # Not secret: webhook address, Facebook page id. Secrets live only in secret_encrypted.
+    # Not secret: webhook address, Facebook page id, last 4 of a Monid key.
+    # Secrets live only in secret_encrypted.
     config: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     secret_encrypted: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")

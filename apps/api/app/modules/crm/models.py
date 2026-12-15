@@ -36,6 +36,7 @@ LEAD_SOURCES = (
     "ads",
     "import",
     "other",
+    "found_by_ai",  # people found with the business's own Monid key
 )
 ACTIVITY_KINDS = ("note", "call", "message", "email", "meeting", "stage_change", "form")
 

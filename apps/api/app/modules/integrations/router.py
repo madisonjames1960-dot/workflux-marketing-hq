@@ -1,4 +1,5 @@
-"""Integrations: connect where content goes (webhook, Facebook Page) and the publish log."""
+"""Integrations: connect where content goes (webhook, Facebook Page), the publish log, and the
+business's own Monid key for finding new leads."""
 
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -23,8 +24,8 @@ from app.core.crypto import encrypt
 from app.core.database import get_db
 from app.core.deps import TenantContext, get_tenant, require_permission
 from app.modules.audit.service import record_event
-from app.modules.integrations import publishers
-from app.modules.integrations.models import ConnectedAccount, PublishAttempt
+from app.modules.integrations import monid, publishers
+from app.modules.integrations.models import PUBLISH_PROVIDERS, ConnectedAccount, PublishAttempt
 
 router = APIRouter(prefix="/api/integrations", tags=["integrations"])
 
@@ -49,6 +50,8 @@ def _out(a: ConnectedAccount) -> AccountOut:
     if a.provider == "webhook":
         url = a.config.get("url", "")
         out.target = url.split("/")[2] if "://" in url else url  # host only
+    elif a.provider == "monid":
+        out.target = "key ending " + a.config.get("key_last4", "????")
     else:
         out.target = a.config.get("page_id")
     return out
@@ -75,13 +78,20 @@ def _account(db: Session, tenant: TenantContext, account_id: uuid.UUID) -> Conne
 
 @router.get("")
 def overview(tenant: TenantContext = Depends(get_tenant), db: Session = Depends(get_db)):
-    accounts = db.scalars(
-        select(ConnectedAccount)
-        .where(ConnectedAccount.workspace_id == tenant.workspace.id)
-        .order_by(ConnectedAccount.created_at)
+    accounts = list(
+        db.scalars(
+            select(ConnectedAccount)
+            .where(ConnectedAccount.workspace_id == tenant.workspace.id)
+            .order_by(ConnectedAccount.created_at)
+        )
     )
+    finder = next((a for a in accounts if a.provider == "monid"), None)
     return {
-        "accounts": [_out(a).model_dump(mode="json") for a in accounts],
+        # Only places content can be posted to (the Monid key is not one of them).
+        "accounts": [
+            _out(a).model_dump(mode="json") for a in accounts if a.provider in PUBLISH_PROVIDERS
+        ],
+        "lead_finder": _out(finder).model_dump(mode="json") if finder else None,
         "available": [
             {
                 "provider": "webhook",
@@ -142,6 +152,56 @@ def add_webhook(
     return out
 
 
+class MonidIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    api_key: SecretStr = Field(min_length=10, max_length=300)  # never echoed in errors
+
+
+def monid_account(db: Session, workspace_id: uuid.UUID) -> ConnectedAccount | None:
+    return db.scalar(
+        select(ConnectedAccount).where(
+            ConnectedAccount.workspace_id == workspace_id, ConnectedAccount.provider == "monid"
+        )
+    )
+
+
+@router.put("/monid", response_model=AccountOut)
+def connect_monid(
+    body: MonidIn,
+    tenant=Depends(require_permission("integrations.manage")),
+    db: Session = Depends(get_db),
+):
+    """Save (or replace) this workspace's own Monid key after Monid accepts it."""
+    try:
+        key = monid.check_key_format(body.api_key.get_secret_value())
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
+    try:
+        monid.verify_key(key)
+    except monid.MonidError as exc:
+        raise HTTPException(400, str(exc)) from None
+    a = monid_account(db, tenant.workspace.id)
+    replaced = a is not None
+    if a is None:
+        a = ConnectedAccount(
+            id=uuid.uuid4(),
+            organization_id=tenant.organization.id,
+            workspace_id=tenant.workspace.id,
+            provider="monid",
+            name="Monid",
+            created_by_user_id=tenant.user.id,
+        )
+        db.add(a)
+    a.config = {"key_last4": key[-4:]}
+    a.secret_encrypted = encrypt(key, key_context(a.id))
+    a.status, a.last_error = "active", None
+    db.flush()
+    _audit(db, tenant, "integration.connected", a.id, {"provider": "monid", "replaced": replaced})
+    out = _out(a)
+    db.commit()
+    return out
+
+
 class AccountUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["active", "disabled"]
@@ -186,7 +246,7 @@ def test_account(
     tenant=Depends(require_permission("integrations.manage")),
     db: Session = Depends(get_db),
 ):
-    """Send a harmless test event (webhook) or check the token (Facebook)."""
+    """Send a harmless test event (webhook) or check the token / key (Facebook, Monid)."""
     from app.modules.integrations.tasks import secret_of
 
     a = _account(db, tenant, account_id)
@@ -201,6 +261,11 @@ def test_account(
                     "sent_at": datetime.now().astimezone().isoformat(),
                 },
             )
+        elif a.provider == "monid":
+            try:
+                monid.verify_key(secret_of(a))
+            except monid.MonidError as exc:
+                raise publishers.PublishError(str(exc), retryable=False) from None
         else:
             publishers._graph(
                 "GET",
