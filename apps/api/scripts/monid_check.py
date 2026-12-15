@@ -98,6 +98,14 @@ def main() -> int:
             json={"provider": provider, "endpoint": endpoint, "input": json.loads(run_input)},
         )
         print(f"\n=== run: HTTP {r.status_code}")
+        try:
+            first = r.json()
+            print("first answer shape:", json.dumps(shape(first))[:3000])
+            for k in ("status", "runId", "id", "error", "code", "message"):
+                if isinstance(first, dict) and k in first:
+                    print(f"  {k} = {str(first[k])[:200]}")
+        except ValueError:
+            print("first answer is not JSON:", r.text[:300])
         body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
         run_id = body.get("runId") or body.get("id") or (body.get("run") or {}).get("id")
         for _ in range(40):

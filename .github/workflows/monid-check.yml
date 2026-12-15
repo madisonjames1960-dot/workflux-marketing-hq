@@ -26,7 +26,7 @@ jobs:
         env:
           MONID_API_KEY: ${{ secrets.MONID_API_KEY }}
           MONID_INSPECT: "sft|/free/people/search-by-description"
-          MONID_RUN_PROVIDER: ""
-          MONID_RUN_ENDPOINT: ""
-          MONID_RUN_INPUT: ""
+          MONID_RUN_PROVIDER: "sft"
+          MONID_RUN_ENDPOINT: "/free/people/search-by-description"
+          MONID_RUN_INPUT: '{"body": {"description": "marketing managers at restaurant companies in Lagos, Nigeria", "limit": 2}}'
         run: python scripts/monid_check.py
