@@ -75,7 +75,9 @@ test("SMS account: Twilio with a local sender, and a test SMS needs a number", a
   await page.getByRole("button", { name: "Save account" }).click();
 
   const card = page.getByTestId("sms-account-primary");
-  await expect(card.getByText("Twilio")).toBeVisible();
+  await expect(card.getByText("Twilio", { exact: true })).toBeVisible();
+  await expect(card.getByTestId("reply-link")).toContainText("Let people reply STOP");
+  await expect(card.getByLabel("Link for incoming SMS")).toHaveValue(/\/api\/public\/sms\/twilio\//);
   await expect(card.getByText("+2348090001111")).toBeVisible();
   await expect(page.getByText("b".repeat(32))).toHaveCount(0);
   await expect(card.getByRole("button", { name: "Send a test SMS" })).toBeDisabled();

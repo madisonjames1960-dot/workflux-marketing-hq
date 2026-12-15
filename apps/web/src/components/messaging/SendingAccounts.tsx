@@ -28,6 +28,7 @@ export type SendingAccount = {
   last_tested_at: string | null;
   last_error: string | null;
   warnings: string[];
+  inbound_url?: string | null;
 };
 type Accounts = Record<"email" | "sms", Record<Role, SendingAccount | null>>;
 type TestResult = { ok: boolean | null; message: string };
@@ -579,6 +580,7 @@ function AccountCard({
             </Alert>
           ))}
           {result && <Alert tone={result.ok === false ? "error" : result.ok ? "success" : "info"}>{result.message}</Alert>}
+          {channel === "sms" && account.inbound_url && <ReplyLink url={account.inbound_url} twilio={account.provider === "twilio"} />}
           {canManage && channel === "sms" && (
             <TextField
               label="Phone for a test SMS"
@@ -615,6 +617,36 @@ function AccountCard({
         </div>
       )}
     </Card>
+  );
+}
+
+function ReplyLink({ url, twilio }: { url: string; twilio: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" data-testid="reply-link">
+      <p className="font-medium">Let people reply STOP</p>
+      <p className="mt-1 text-xs text-muted">
+        {twilio
+          ? "In Twilio, open your phone number (or Messaging Service) and paste this link where it says “A message comes in” (HTTP POST)."
+          : "In your SMS company’s settings, paste this link as the address for incoming messages / replies (if they offer it)."}{" "}
+        Anyone who replies STOP is then added to your do-not-contact list automatically.
+      </p>
+      <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+        <input readOnly value={url} aria-label="Link for incoming SMS" className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs" onFocus={(e) => e.target.select()} />
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() =>
+            navigator.clipboard
+              ?.writeText(url)
+              .then(() => setCopied(true))
+              .catch(() => undefined)
+          }
+        >
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+    </div>
   );
 }
 

@@ -38,6 +38,8 @@ PROVIDERS = EMAIL_PROVIDERS + SMS_PROVIDERS
 ROLES = ("primary", "backup")  # the backup is used only when the primary fails
 ACCOUNT_STATUSES = ("untested", "ok", "error")
 
+DELIVERY_STATUSES = ("queued", "sent", "delivered", "failed", "skipped")
+
 # draft -> in_review -> approved -> (stage 5) scheduled -> sending -> sent
 # A reviewer can send it back ("changes_requested"). Editing approved text starts review again.
 CAMPAIGN_STATUSES = (
@@ -182,4 +184,55 @@ class MessageCampaign(UUIDPrimaryKey, Timestamps, Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    # Sending (stage 5)
+    scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Only the job with this id may send the next batch (stops duplicate senders).
+    batch_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    # Why sending is waiting or stopped, in plain words (e.g. "hourly limit reached").
+    send_note: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+
+
+class MessageDelivery(UUIDPrimaryKey, Base):
+    """One message to one person in a campaign, and what happened to it."""
+
+    __tablename__ = "message_deliveries"
+    __table_args__ = (
+        CheckConstraint(f"status IN {DELIVERY_STATUSES}", name="status_valid"),
+        CheckConstraint("via IS NULL OR via IN ('primary', 'backup')", name="via_valid"),
+        UniqueConstraint("campaign_id", "address", name="uq_message_deliveries_campaign_address"),
+        Index("ix_message_deliveries_campaign_status", "campaign_id", "status"),
+        Index("ix_message_deliveries_ws_sent", "workspace_id", "channel", "via", "sent_at"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False
+    )
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    campaign_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("message_campaigns.id", ondelete="CASCADE"), nullable=False
+    )
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("leads.id", ondelete="SET NULL")
+    )
+    channel: Mapped[str] = mapped_column(String(10), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    address: Mapped[str] = mapped_column(String(320), nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    via: Mapped[str | None] = mapped_column(String(10))
+    provider_message_id: Mapped[str | None] = mapped_column(String(200))
+    error: Mapped[str | None] = mapped_column(String(300))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delivered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    clicked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    unsubscribed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("clock_timestamp()")
     )

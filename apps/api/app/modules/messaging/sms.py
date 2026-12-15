@@ -105,8 +105,12 @@ def twilio_test(config: dict, token: str) -> str:
     return "Connected to your Twilio account."
 
 
-def twilio_send(config: dict, token: str, to: str, text: str) -> str:
+def twilio_send(
+    config: dict, token: str, to: str, text: str, status_callback: str | None = None
+) -> str:
     data = {"To": to, "Body": text}
+    if status_callback:
+        data["StatusCallback"] = status_callback
     sender = config["sender"]
     if TWILIO_SERVICE_RE.match(sender):
         data["MessagingServiceSid"] = sender
@@ -144,7 +148,12 @@ def _twilio_error(r: httpx.Response) -> SendError:
         20003: "Twilio refused the Account SID or Auth Token.",
     }
     if code in known:
-        return SendError(known[code], retryable=False)
+        return SendError(
+            known[code],
+            retryable=False,
+            bad_recipient=code in (21211, 21614),
+            opted_out=code == 21610,
+        )
     return senders._http_error(r, "Twilio")
 
 
@@ -195,11 +204,18 @@ def http_sms_send(config: dict, secret: str | None, to: str, text: str) -> str:
 # --- One entry point ---------------------------------------------------------------------------
 
 
-def send_sms(provider: str, config: dict, secret: str | None, to: str, text: str) -> str:
+def send_sms(
+    provider: str,
+    config: dict,
+    secret: str | None,
+    to: str,
+    text: str,
+    status_callback: str | None = None,
+) -> str:
     if not E164_RE.match(to):
-        raise SendError("This phone number is not valid", retryable=False)
+        raise SendError("This phone number is not valid", retryable=False, bad_recipient=True)
     if provider == "twilio":
-        return twilio_send(config, secret or "", to, text)
+        return twilio_send(config, secret or "", to, text, status_callback)
     if provider == "http_sms":
         return http_sms_send(config, secret, to, text)
     raise SendError("This account cannot send SMS", retryable=False)

@@ -20,6 +20,7 @@ from app.modules.library.models import BrandAsset, KnowledgeChunk, KnowledgeDocu
 from app.modules.messaging.models import (
     Audience,
     MessageCampaign,
+    MessageDelivery,
     SendingAccount,
     Suppression,
 )
@@ -38,6 +39,7 @@ from app.modules.team.models import Invitation
 __all__ = [
     "Audience",
     "MessageCampaign",
+    "MessageDelivery",
     "SendingAccount",
     "Suppression",
     "SocialProfile",

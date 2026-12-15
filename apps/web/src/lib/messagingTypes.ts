@@ -84,9 +84,29 @@ export type Campaign = {
   review_note: string;
   history: { action: string; by: string; at: string; note: string }[];
   approved_at: string | null;
+  scheduled_at?: string | null;
+  started_at?: string | null;
+  finished_at?: string | null;
+  send_note?: string;
   created_at: string;
   updated_at: string;
 };
+
+export type CampaignReport = {
+  total: number;
+  queued: number;
+  sent: number;
+  delivered: number;
+  failed: number;
+  skipped: number;
+  opened: number;
+  clicked: number;
+  unsubscribed: number;
+  via_backup: number;
+  retrying: number;
+};
+
+export type DeliveryRow = { name: string; address: string; status: string; error: string | null; attempts: number; via: string | null; sent_at: string | null; lead_id: string | null };
 
 export type Sample = {
   name: string;
@@ -118,6 +138,10 @@ export const HISTORY_LABEL: Record<string, string> = {
   request_changes: "Changes requested",
   edited_after_review: "Edited after review (needs approval again)",
   test_sent: "Test sent",
+  send_now: "Sending started",
+  scheduled: "Scheduled",
+  unscheduled: "Schedule removed",
+  cancelled: "Stopped",
 };
 
 /** Auto-fill fields, with the fallback inserted by the buttons. */

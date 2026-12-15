@@ -18,7 +18,7 @@ from app.core.database import get_db
 from app.core.deps import TenantContext, get_tenant, require_permission
 from app.modules.audit.service import record_event
 from app.modules.integrations.publishers import check_public_https_url
-from app.modules.messaging import contacts, dnscheck, senders, sms
+from app.modules.messaging import contacts, dnscheck, senders, sms, tracking
 from app.modules.messaging.models import EMAIL_PROVIDERS, ROLES, SMS_PROVIDERS, SendingAccount
 
 router = APIRouter(prefix="/api/messaging", tags=["messaging"])
@@ -122,6 +122,11 @@ def _out(a: SendingAccount | None) -> dict | None:
         "last_tested_at": a.last_tested_at.isoformat() if a.last_tested_at else None,
         "last_error": a.last_error,
         "warnings": _warnings(a),
+        "inbound_url": (
+            tracking.sms_inbound_url(a.organization_id, a.id, a.provider)
+            if a.channel == "sms"
+            else None
+        ),
     }
 
 

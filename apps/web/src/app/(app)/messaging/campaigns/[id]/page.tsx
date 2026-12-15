@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import { AiWriter } from "@/components/messaging/AiWriter";
+import { ReportCard, SendCard } from "@/components/messaging/SendPanel";
 import { Alert } from "@/components/ui/Alert";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -21,6 +22,7 @@ import {
   type Audience,
   type Campaign,
   type CampaignCheck,
+  type CampaignReport,
   type Channel,
 } from "@/lib/messagingTypes";
 import { useSession } from "@/lib/session";
@@ -121,7 +123,7 @@ export default function CampaignPage() {
   const role = session?.organizations.find((o) => o.id === session.current_organization_id)?.role;
   const canEdit = role === "owner" || role === "admin" || role === "member";
   const canApprove = role === "owner" || role === "admin";
-  const data = useApi<Campaign & { check: CampaignCheck }>(`/api/messaging/campaigns/${id}`);
+  const data = useApi<Campaign & { check: CampaignCheck; report?: CampaignReport }>(`/api/messaging/campaigns/${id}`);
   const audiences = useApi<Audience[]>("/api/messaging/audiences");
   const [d, setD] = useState<Draft | null>(null);
   const [msg, setMsg] = useState<{ tone: "success" | "error" | "info"; text: string } | null>(null);
@@ -199,9 +201,21 @@ export default function CampaignPage() {
       </div>
 
       {c.status === "changes_requested" && c.review_note && <Alert tone="warning">Changes requested: {c.review_note}</Alert>}
-      {c.status === "approved" && <Alert tone="success">Approved. It can be sent once sending is switched on (next update). Changing the message will need approval again.</Alert>}
+      {c.status === "approved" && (
+        <Alert tone="success">Approved.{canApprove ? " Send it now or schedule it below." : " An owner or admin can now send it."} Changing the message will need approval again.</Alert>
+      )}
       {c.status === "in_review" && <Alert tone="info">Waiting for approval. If you change the message now, it goes back to draft.</Alert>}
       {msg && <Alert tone={msg.tone}>{msg.text}</Alert>}
+
+      {data.data.report && <ReportCard campaign={c} report={data.data.report} canStop={canApprove} onChange={data.reload} />}
+      {canApprove && c.status === "approved" && !dirty && <SendCard
+          campaign={c}
+          reach={c.check.reach?.eligible ?? 0}
+          onDone={() => {
+            setMsg(null);
+            data.reload();
+          }}
+        />}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Message">

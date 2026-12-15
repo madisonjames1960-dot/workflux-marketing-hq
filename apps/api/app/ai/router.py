@@ -146,7 +146,8 @@ def list_jobs(
     db: Session = Depends(get_db),
 ):
     q = select(AIJob).where(AIJob.workspace_id == tenant.workspace.id)
-    q = q.where(AIJob.kind != "chat_turn")  # chat replies live in Team Chat, not in task lists
+    # Chat replies live in Team Chat and campaign sending on the campaign page, not here.
+    q = q.where(AIJob.kind.not_in(("chat_turn", "campaign_send")))
     if kind:
         q = q.where(AIJob.kind == kind)
     if employee:

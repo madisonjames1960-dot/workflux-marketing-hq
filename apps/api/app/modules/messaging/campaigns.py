@@ -14,13 +14,13 @@ from __future__ import annotations
 
 import re
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core import rate_limit
@@ -28,10 +28,10 @@ from app.core.database import get_db
 from app.core.deps import TenantContext, get_tenant, require_permission
 from app.modules.audit.service import record_event
 from app.modules.crm.models import Lead
-from app.modules.messaging import contacts, merge, senders, sms
+from app.modules.messaging import contacts, engine, merge, senders, sms
 from app.modules.messaging.accounts import SMS_TEST_SENDS_PER_HOUR, _limit_tests, _secret
 from app.modules.messaging.accounts import _get as _account
-from app.modules.messaging.models import CHANNELS, Audience, MessageCampaign
+from app.modules.messaging.models import CHANNELS, Audience, MessageCampaign, MessageDelivery
 
 router = APIRouter(prefix="/api/messaging", tags=["messaging"])
 
@@ -279,6 +279,43 @@ def _draft_of(c: MessageCampaign) -> Draft:
     )
 
 
+def report(db: Session, c: MessageCampaign) -> dict:
+    """What happened when it was sent (numbers only; addresses stay on the campaign page)."""
+    by_status = dict(
+        db.execute(
+            select(MessageDelivery.status, func.count())
+            .where(MessageDelivery.campaign_id == c.id)
+            .group_by(MessageDelivery.status)
+        ).all()
+    )
+    events = db.execute(
+        select(
+            func.count(MessageDelivery.opened_at),
+            func.count(MessageDelivery.clicked_at),
+            func.count(MessageDelivery.unsubscribed_at),
+            func.count().filter(MessageDelivery.via == "backup"),
+            func.count().filter(
+                MessageDelivery.status == "queued", MessageDelivery.next_attempt_at.is_not(None)
+            ),
+        ).where(MessageDelivery.campaign_id == c.id)
+    ).one()
+    total = sum(by_status.values())
+    reached = by_status.get("sent", 0) + by_status.get("delivered", 0)
+    return {
+        "total": total,
+        "queued": by_status.get("queued", 0),
+        "sent": reached,
+        "delivered": by_status.get("delivered", 0),
+        "failed": by_status.get("failed", 0),
+        "skipped": by_status.get("skipped", 0),
+        "opened": events[0],
+        "clicked": events[1],
+        "unsubscribed": events[2],
+        "via_backup": events[3],
+        "retrying": events[4],
+    }
+
+
 def _out(c: MessageCampaign, audience_name: str | None = None) -> dict:
     return {
         "id": str(c.id),
@@ -293,6 +330,10 @@ def _out(c: MessageCampaign, audience_name: str | None = None) -> dict:
         "review_note": c.review_note,
         "history": list(reversed(c.history or [])),
         "approved_at": c.approved_at.isoformat() if c.approved_at else None,
+        "scheduled_at": c.scheduled_at.isoformat() if c.scheduled_at else None,
+        "started_at": c.started_at.isoformat() if c.started_at else None,
+        "finished_at": c.finished_at.isoformat() if c.finished_at else None,
+        "send_note": c.send_note or "",
         "created_at": c.created_at.isoformat(),
         "updated_at": c.updated_at.isoformat(),
     }
@@ -373,7 +414,10 @@ def get_campaign(
     db: Session = Depends(get_db),
 ):
     c = _campaign(db, tenant, campaign_id)
-    return _out(c, _audience_name(db, c)) | {"check": check(db, tenant, _draft_of(c))}
+    out = _out(c, _audience_name(db, c)) | {"check": check(db, tenant, _draft_of(c))}
+    if c.status in ("scheduled", "sending", "sent", "cancelled", "failed"):
+        out["report"] = report(db, c)
+    return out
 
 
 @router.patch("/campaigns/{campaign_id}")
@@ -538,3 +582,112 @@ def test_send(
         "ok": True,
         "message": f"Test sent to {to}, filled in as {who} would see it.",
     }
+
+
+# --- Sending (stage 5) -------------------------------------------------------------------------
+
+MAX_SCHEDULE_AHEAD = timedelta(days=60)
+
+
+class SendIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    at: datetime | None = None  # empty = send now
+
+
+@router.post("/campaigns/{campaign_id}/send")
+def send_campaign(
+    campaign_id: uuid.UUID,
+    body: SendIn,
+    tenant=Depends(require_permission("content.approve")),
+    db: Session = Depends(get_db),
+):
+    """Send an approved campaign now, or schedule it."""
+    c = _campaign(db, tenant, campaign_id)
+    if c.status != "approved":
+        raise HTTPException(409, "Only an approved campaign can be sent")
+    issues = check(db, tenant, _draft_of(c))["issues"]
+    if issues:
+        raise HTTPException(422, "Fix these first: " + " ".join(issues))
+    if _account(db, tenant.workspace.id, c.channel, "primary") is None:
+        raise HTTPException(409, "Add your sending account first (Sending accounts tab)")
+    now = datetime.now(UTC)
+    at = body.at
+    if at is not None:
+        if at.tzinfo is None:
+            raise HTTPException(422, "Give the time with its time zone")
+        if at <= now + timedelta(minutes=1):
+            at = None  # in the past or right now: send now
+        elif at > now + MAX_SCHEDULE_AHEAD:
+            raise HTTPException(422, "You can schedule up to 60 days ahead")
+    c.status = "scheduled"
+    c.scheduled_at = at or now
+    c.send_note = ""
+    engine.queue_job(db, c, tenant.user.id, at)
+    _log(c, tenant, "scheduled" if at else "send_now", at.isoformat() if at else "")
+    db.flush()
+    _audit(db, tenant, "message_campaign.send", c, {"scheduled": bool(at)})
+    out = _out(c, _audience_name(db, c))
+    db.commit()
+    return out
+
+
+@router.post("/campaigns/{campaign_id}/cancel")
+def cancel_campaign(
+    campaign_id: uuid.UUID,
+    tenant=Depends(require_permission("content.approve")),
+    db: Session = Depends(get_db),
+):
+    c = _campaign(db, tenant, campaign_id)
+    if c.status not in ("scheduled", "sending"):
+        raise HTTPException(409, "Only a scheduled or sending campaign can be stopped")
+    if c.status == "scheduled" and c.started_at is None:
+        # Nothing sent yet: back to approved, so it can be changed or sent another time.
+        c.status, c.batch_job_id, c.scheduled_at, c.send_note = "approved", None, None, ""
+        _log(c, tenant, "unscheduled")
+        db.flush()
+        _audit(db, tenant, "message_campaign.unscheduled", c)
+        out = _out(c, _audience_name(db, c))
+        db.commit()
+        return out
+    skipped = engine.cancel(db, c)
+    _log(c, tenant, "cancelled", f"{skipped} not sent")
+    db.flush()
+    _audit(db, tenant, "message_campaign.cancelled", c, {"not_sent": skipped})
+    out = _out(c, _audience_name(db, c)) | {"report": report(db, c)}
+    db.commit()
+    return out
+
+
+DELIVERY_FILTERS = ("failed", "skipped", "queued", "sent", "opened", "clicked", "unsubscribed")
+
+
+@router.get("/campaigns/{campaign_id}/deliveries")
+def list_deliveries(
+    campaign_id: uuid.UUID,
+    show: Literal[DELIVERY_FILTERS] = "failed",  # type: ignore[valid-type]
+    limit: int = Query(50, ge=1, le=200),
+    tenant: TenantContext = Depends(get_tenant),
+    db: Session = Depends(get_db),
+):
+    c = _campaign(db, tenant, campaign_id)
+    stmt = select(MessageDelivery).where(MessageDelivery.campaign_id == c.id)
+    if show in ("opened", "clicked", "unsubscribed"):
+        stmt = stmt.where(getattr(MessageDelivery, f"{show}_at").is_not(None))
+    elif show == "sent":
+        stmt = stmt.where(MessageDelivery.status.in_(("sent", "delivered")))
+    else:
+        stmt = stmt.where(MessageDelivery.status == show)
+    rows = db.scalars(stmt.order_by(MessageDelivery.created_at).limit(limit))
+    return [
+        {
+            "name": d.name,
+            "address": d.address,
+            "status": d.status,
+            "error": d.error,
+            "attempts": d.attempts,
+            "via": d.via,
+            "sent_at": d.sent_at.isoformat() if d.sent_at else None,
+            "lead_id": str(d.lead_id) if d.lead_id else None,
+        }
+        for d in rows
+    ]

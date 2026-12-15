@@ -37,9 +37,20 @@ _smtp_factory = None  # tests replace the SMTP connection: callable(config, ip) 
 class SendError(RuntimeError):
     """A plain-language reason the message could not be sent."""
 
-    def __init__(self, message: str, *, retryable: bool) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        retryable: bool,
+        bad_recipient: bool = False,
+        opted_out: bool = False,
+    ) -> None:
         super().__init__(message)
         self.retryable = retryable
+        # The address itself is the problem (another account would not help).
+        self.bad_recipient = bad_recipient or opted_out
+        # The person told the provider to stop (e.g. replied STOP).
+        self.opted_out = opted_out
 
 
 @dataclass
@@ -197,7 +208,9 @@ def smtp_send(config: dict, password: str, msg: EmailMessage) -> str:
     try:
         refused = s.send_message(msg)
     except smtplib.SMTPRecipientsRefused:
-        raise SendError("The email server refused this address", retryable=False) from None
+        raise SendError(
+            "The email server refused this address", retryable=False, bad_recipient=True
+        ) from None
     except smtplib.SMTPSenderRefused:
         raise SendError(
             "The email server refused the “from” address. It usually must be the same as "
@@ -217,7 +230,9 @@ def smtp_send(config: dict, password: str, msg: EmailMessage) -> str:
         except (smtplib.SMTPException, OSError):
             pass
     if refused:
-        raise SendError("The email server refused this address", retryable=False)
+        raise SendError(
+            "The email server refused this address", retryable=False, bad_recipient=True
+        )
     return str(msg["Message-ID"])
 
 
