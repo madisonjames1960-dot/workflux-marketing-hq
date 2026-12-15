@@ -1,6 +1,9 @@
-"""One-off check of Monid's real endpoint names and inputs (run in GitHub Actions only).
+"""One-off check of Monid's real endpoint names and inputs.
 
-Reads the key from the MONID_API_KEY environment variable (a GitHub Actions secret).
+Reads the key from the MONID_API_KEY environment variable, or from the MONID_API_KEY line in
+apps/api/.env (git-ignored) when you run it on your own computer:
+    cd apps/api
+    python scripts/monid_check.py
 It never prints the key. It prints only Monid's own endpoint descriptions and, for the
 optional single test run, the FIELD NAMES of the result and how many people came back,
 never anyone's name, email or other details.
@@ -40,13 +43,26 @@ def shape(value, depth: int = 0):
     return type(value).__name__
 
 
+def key_from_env_file() -> str:
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env")
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            for line in f:
+                name, sep, value = line.strip().partition("=")
+                if sep and name.strip() == "MONID_API_KEY":
+                    return value.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return ""
+
+
 def main() -> int:
-    key = os.environ.get("MONID_API_KEY", "").strip()
+    key = os.environ.get("MONID_API_KEY", "").strip() or key_from_env_file()
     if not key:
-        print("MONID_API_KEY is not set. Add it as a GitHub Actions secret and run again.")
+        print("MONID_API_KEY is not set. Add it to apps/api/.env and run again.")
         return 1
     if not key.startswith("monid_live_"):
-        print("MONID_API_KEY does not start with monid_live_. Check the secret.")
+        print("MONID_API_KEY does not start with monid_live_. Check the key.")
         return 1
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     with httpx.Client(base_url=BASE, headers=headers, timeout=60) as c:
