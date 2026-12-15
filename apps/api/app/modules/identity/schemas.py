@@ -61,6 +61,11 @@ class MfaCode(BaseModel):
     code: str = Field(min_length=6, max_length=20)
 
 
+class MfaVerify(MfaCode):
+    # "Remember this device": skip the code on this browser for 30 days.
+    remember_device: bool = False
+
+
 class MfaDisable(MfaCode):
     password: str = Field(min_length=1, max_length=200)
 
@@ -79,6 +84,8 @@ class MfaStatus(BaseModel):
     enabled: bool
     method: str = "email"
     email: str  # masked
+    remembered_devices: int = 0  # browsers that skip the code
+    this_device_remembered: bool = False
 
 
 class EmailTokenRequest(BaseModel):

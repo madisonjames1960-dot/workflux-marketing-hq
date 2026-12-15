@@ -13,6 +13,7 @@ from app.core.security import hash_password, new_token, token_digest, validate_p
 from app.modules.audit.service import record_event
 from app.modules.email import templates
 from app.modules.email.service import EmailMessage, queue_email
+from app.modules.identity.devices import forget_all as forget_all_devices
 from app.modules.identity.models import EmailToken, User, UserSession
 from app.modules.identity.service import find_user_by_email
 
@@ -127,6 +128,8 @@ def reset_password(db: Session, token: str, new_password: str) -> tuple[User, Em
         .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
         .values(revoked_at=_now())
     )
+    # Remembered devices skip the two-step code; a new password ends that too.
+    forget_all_devices(db, user.id)
     record_event(db, action="auth.password_reset", organization_id=None, actor_user_id=user.id)
     return user, security_alert(db, user, "your password was changed")
 

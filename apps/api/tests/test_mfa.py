@@ -88,7 +88,13 @@ def password_step(api, email=EMAIL):
 def test_turn_on_with_emailed_code(api, db, outbox):
     s = register(api, outbox)
     st = api.get("/api/auth/mfa").json()
-    assert st == {"enabled": False, "method": "email", "email": "ad•@acme.ng"}
+    assert st == {
+        "enabled": False,
+        "method": "email",
+        "email": "ad•@acme.ng",
+        "remembered_devices": 0,
+        "this_device_remembered": False,
+    }
     r = api.post("/api/auth/mfa/send-code", json={"purpose": "setup"}, headers=h(s))
     assert r.json() == {"sent_to": "ad•@acme.ng"}
     msg = outbox[-1]

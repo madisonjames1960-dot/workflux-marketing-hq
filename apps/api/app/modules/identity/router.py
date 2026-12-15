@@ -11,7 +11,7 @@ from app.core.deps import AuthContext, client_ip, get_auth, get_auth_mfa_pending
 from app.core.tenancy import set_tenant_context
 from app.modules.audit.service import record_event
 from app.modules.email.service import deliver
-from app.modules.identity import email_flows, mfa
+from app.modules.identity import devices, email_flows, mfa
 from app.modules.identity.models import UserSession
 from app.modules.identity.schemas import (
     EmailTokenRequest,
@@ -22,6 +22,7 @@ from app.modules.identity.schemas import (
     MfaDisable,
     MfaSendCode,
     MfaStatus,
+    MfaVerify,
     RegisterRequest,
     ResetPasswordRequest,
     SessionOut,
@@ -140,6 +141,12 @@ def login(
 
     rate_limit.reset("login:email", body.email)
     needs_code = mfa.is_enabled(db, user.id)
+    if needs_code:
+        # "Remember this device": this browser already passed the code step for this user.
+        remembered = devices.find_for_user(db, request, user.id)
+        if remembered is not None:
+            devices.use(db, remembered, user.id, ip)
+            needs_code = False
     orgs = [] if needs_code else user_organizations(db, user.id)
     session, token = create_session(
         db,
@@ -230,11 +237,20 @@ def _mfa_fail(db: Session, exc: mfa.MfaError) -> HTTPException:
     return HTTPException(exc.status_code, str(exc))
 
 
-@router.get("/mfa", response_model=MfaStatus)
-def mfa_status(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> MfaStatus:
+def _mfa_status(db: Session, request: Request, user, enabled: bool) -> MfaStatus:
     return MfaStatus(
-        enabled=mfa.is_enabled(db, auth.user.id), email=mfa.mask_email(auth.user.email)
+        enabled=enabled,
+        email=mfa.mask_email(user.email),
+        remembered_devices=devices.count_active(db, user.id),
+        this_device_remembered=devices.find_for_user(db, request, user.id) is not None,
     )
+
+
+@router.get("/mfa", response_model=MfaStatus)
+def mfa_status(
+    request: Request, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> MfaStatus:
+    return _mfa_status(db, request, auth.user, mfa.is_enabled(db, auth.user.id))
 
 
 @router.post("/mfa/send-code", response_model=MfaCodeSent)
@@ -265,30 +281,37 @@ def mfa_send_code(
 @router.post("/mfa/enable", response_model=MfaStatus)
 def mfa_enable(
     body: MfaCode,
+    request: Request,
     background: BackgroundTasks,
     auth: AuthContext = Depends(get_auth),
     db: Session = Depends(get_db),
 ) -> MfaStatus:
-    """Turn on with the emailed setup code. Signs out the user's other devices."""
+    """Turn on with the emailed setup code. Signs out the user's other devices and forgets
+    any remembered devices."""
     _limit_mfa(auth.user.id)
     try:
         mfa.enable(db, auth.user, auth.session, body.code)
     except mfa.MfaError as exc:
         raise _mfa_fail(db, exc) from exc
+    devices.forget_all(db, auth.user.id)
     rate_limit.reset("mfa:user", str(auth.user.id))
     alert = email_flows.security_alert(db, auth.user, "two-step login was turned on")
+    out = _mfa_status(db, request, auth.user, True)
     db.commit()
     background.add_task(deliver, [alert])
-    return MfaStatus(enabled=True, email=mfa.mask_email(auth.user.email))
+    return out
 
 
 @router.post("/mfa/verify", response_model=SessionOut)
 def mfa_verify(
-    body: MfaCode,
+    body: MfaVerify,
+    request: Request,
+    response: Response,
     auth: AuthContext = Depends(get_auth_mfa_pending),
     db: Session = Depends(get_db),
 ) -> SessionOut:
-    """Second step of login: the code from the email."""
+    """Second step of login: the code from the email. With remember_device, this browser
+    skips the code on later sign-ins (the password is still needed)."""
     if not auth.session.mfa_pending:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You are already signed in")
     _limit_mfa(auth.user.id)
@@ -297,11 +320,14 @@ def mfa_verify(
     except mfa.MfaError as exc:
         raise _mfa_fail(db, exc) from exc
     rate_limit.reset("mfa:user", str(auth.user.id))
+    device_token = devices.remember(db, request, auth.user.id) if body.remember_device else None
     orgs = user_organizations(db, auth.user.id)
     if len(orgs) == 1:
         auth.session.current_organization_id = orgs[0]["id"]
     out = _session_out(db, auth.session, auth.user)
     db.commit()
+    if device_token is not None:
+        devices.set_cookie(response, device_token)
     return out
 
 
@@ -312,17 +338,39 @@ def mfa_disable(
     auth: AuthContext = Depends(get_auth),
     db: Session = Depends(get_db),
 ) -> Response:
-    """Needs the password and the code from a 'disable' email."""
+    """Needs the password and the code from a 'disable' email. Forgets remembered devices."""
     _limit_mfa(auth.user.id)
     try:
         mfa.disable(db, auth.user, auth.session, password=body.password, code=body.code)
     except mfa.MfaError as exc:
         raise _mfa_fail(db, exc) from exc
+    devices.forget_all(db, auth.user.id)
     rate_limit.reset("mfa:user", str(auth.user.id))
     alert = email_flows.security_alert(db, auth.user, "two-step login was turned off")
     db.commit()
     background.add_task(deliver, [alert])
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    devices.clear_cookie(resp)
+    return resp
+
+
+@router.post("/devices/forget-all", status_code=status.HTTP_204_NO_CONTENT)
+def forget_all_devices(
+    auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> Response:
+    """Every remembered device (this one too) needs the emailed code at the next sign-in."""
+    ended = devices.forget_all(db, auth.user.id)
+    record_event(
+        db,
+        action="mfa.devices_forgotten",
+        organization_id=None,
+        actor_user_id=auth.user.id,
+        details={"count": ended},
+    )
+    db.commit()
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    devices.clear_cookie(resp)
+    return resp
 
 
 # --- Email verification and password reset -------------------------------------------

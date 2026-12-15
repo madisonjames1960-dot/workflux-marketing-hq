@@ -103,8 +103,13 @@ class Settings(BaseSettings):
 
     # Login sessions.
     session_cookie_name: str = "wmhq_session"
-    session_idle_hours: int = Field(24 * 7, ge=1, le=24 * 30)
+    # Signed out after this long without a visit (30 days, so a week away does not sign out).
+    session_idle_hours: int = Field(24 * 30, ge=1, le=24 * 30)
     session_absolute_days: int = Field(30, ge=1, le=90)
+    # "Remember this device": skip the two-step code on this browser for this many days.
+    # The password is still needed. A second HttpOnly cookie holds a random token.
+    trusted_device_cookie_name: str = "wmhq_device"
+    trusted_device_days: int = Field(30, ge=1, le=90)
 
     # Login / sign-up rate limits (per 15 minutes unless noted).
     login_limit_per_ip: int = Field(20, ge=1)

@@ -76,6 +76,28 @@ class UserSession(UUIDPrimaryKey, Base):
     user_agent: Mapped[str | None] = mapped_column(String(300))
 
 
+class TrustedDevice(UUIDPrimaryKey, Base):
+    """A browser where the user ticked "Remember this device": its sign-ins skip the emailed
+    two-step code (the password is still needed). The cookie holds a random token; only its
+    hash is stored. Ends on its expiry date, or for all devices when the password is reset,
+    two-step login is turned on or off, or the user presses "Forget all devices"."""
+
+    __tablename__ = "trusted_devices"
+    __table_args__ = (Index("ix_trusted_devices_user_id", "user_id"),)
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+
+
 class UserMfa(Base):
     """Authenticator-app settings. The secret is encrypted (see app/core/crypto.py)."""
 
