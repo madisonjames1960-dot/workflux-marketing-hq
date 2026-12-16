@@ -4,7 +4,8 @@ Real browser (desktop + phone size) → real web app → real backend → real d
 
 1. Create a separate database `wmhq_e2e` (never the dev or production one).
 2. Start the backend against it on port 8801, writing emails to a file the tests read
-   (`EMAIL_BACKEND=file EMAIL_FILE_PATH=/tmp/wmhq-e2e-emails.jsonl APP_BASE_URL=http://127.0.0.1:3100`):
+   (`EMAIL_BACKEND=file EMAIL_FILE_PATH=/tmp/wmhq-e2e-emails.jsonl APP_BASE_URL=http://127.0.0.1:3100`),
+   with the background worker on (`RUN_AI_WORKER=true`), because sending and website health checks run as background jobs:
 
    ```
    cd apps/api

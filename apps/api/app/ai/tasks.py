@@ -250,4 +250,6 @@ def _delegate(db: Session, scope: Scope, user_id, items, settings: dict) -> list
 from app.ai import chat as _team_chat  # noqa: E402, F401
 from app.modules.crm import finder as _lead_finder  # noqa: E402, F401
 from app.modules.integrations import tasks as _publish_tasks  # noqa: E402, F401
+from app.modules.messaging import engine as _campaign_send  # noqa: E402, F401
+from app.modules.protection import health_router as _website_health  # noqa: E402, F401
 from app.modules.protection import scanner as _brand_scanner  # noqa: E402, F401
