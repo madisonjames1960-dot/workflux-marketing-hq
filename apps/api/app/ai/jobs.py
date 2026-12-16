@@ -139,6 +139,13 @@ def run_job(db: Session, job_id: uuid.UUID, org_id: uuid.UUID, attempt: int) -> 
         db.execute(delete(AIJobQueue).where(AIJobQueue.job_id == job_id))
         return job.status if job else "missing"
 
+    from app.modules.billing.service import is_read_only, postpone_job
+
+    if is_read_only(db, org_id):
+        # The plan has ended: the work waits and carries on by itself once they pay.
+        postpone_job(db, job_id)
+        return "paused"
+
     job.status, job.attempts = "running", attempt
     job.started_at = job.started_at or datetime.now(UTC)
     db.flush()

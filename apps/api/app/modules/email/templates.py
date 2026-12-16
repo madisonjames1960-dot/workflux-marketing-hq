@@ -258,3 +258,60 @@ def website_health_report(
     return EmailMessage(
         to, f"{title} · {BRAND}", html, _text(title, lines, link), "website_health_report"
     )
+
+
+def _day(value) -> str:
+    return value.strftime("%d %B %Y") if value else ""
+
+
+def payment_receipt(
+    to: str,
+    *,
+    org: str,
+    plan: str,
+    interval: str,
+    amount: str,
+    paid_on,
+    access_until,
+    reference: str,
+    link: str,
+) -> EmailMessage:
+    title = "Payment received"
+    lines = [
+        f"Thank you. We received {amount} for {org}.",
+        f"Plan: {plan} ({interval})",
+        f"Paid on: {_day(paid_on)}",
+        f"Access until: {_day(access_until)}",
+        f"Reference: {reference}",
+        "Your plan renews automatically. You can cancel any time on the Billing page.",
+    ]
+    html = _layout(
+        title,
+        [escape(line) for line in lines],
+        ("Open Billing", link),
+        "Keep this email as your receipt.",
+    )
+    return EmailMessage(
+        to,
+        f"{title}: {plan} plan · {BRAND}",
+        html,
+        _text(title, lines, link),
+        "payment_receipt",
+    )
+
+
+def payment_failed(to: str, *, org: str, usable_until, link: str) -> EmailMessage:
+    title = "We could not charge your card"
+    lines = [
+        f"The renewal payment for {org} on {BRAND} did not go through.",
+        f"Your account stays fully usable until {_day(usable_until)}. "
+        "After that it becomes view-only until a payment goes through.",
+        "Open Billing and choose Update card, or pay again there.",
+    ]
+    html = _layout(
+        title,
+        [escape(line) for line in lines],
+        ("Open Billing", link),
+        "You are getting this because you pay for this account.",
+    )
+    return EmailMessage(to, f"{title} · {BRAND}", html, _text(title, lines, link), "payment_failed")

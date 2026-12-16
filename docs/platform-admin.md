@@ -62,7 +62,26 @@ The action is recorded in the customer's own audit log so they can see it.
 | POST/GET | `/api/admin/support-access` | admin |
 | POST | `/api/admin/support-access/{id}/enter` · `/api/admin/support-access/exit` | admin |
 | GET | `/api/support-access` · POST `/{id}/approve` `/deny` `/revoke` | customer `org.manage` |
+| GET | `/api/admin/billing?search=&limit=&offset=` | admin |
+| POST | `/api/admin/billing/{id}` (`extend_trial` + `days`, `make_free` + `reason`, `end_free`) | superadmin |
+
+## Customers and trials (billing)
+
+The web app shows **Customers and trials** (`/admin/billing`) in the sidebar to platform admins only.
+It lists every customer with their owner, number of people, plan and the day their free trial ends.
+
+- **Extend trial** adds days (1 to 365) from the later of today or the current trial end. Not for paying or free customers.
+- **Make free** gives free access with no end date, with a reason for your records. Not for paying customers.
+- **End free access** starts a fresh 14-day trial.
+
+Every change is written to the customer's audit log as `platform.billing_*`.
+
+Billing rules: every new customer gets a 14-day free trial. Plans are Starter (3 people), Growth (5) and
+Business (unlimited) at ₦15,000 / ₦25,000 / ₦35,000 a month ($15 / $25 / $35), yearly = 11 months' price.
+Payment is by Paystack (`/api/billing/paystack/webhook` must be set as the business's webhook URL).
+When a trial or plan ends the account becomes view-only: reading works, changes return 402, scheduled work waits.
+A failed renewal gives 3 days' grace first.
 
 ## Planned
 
-- Revenue, usage and AI infrastructure views arrive with billing (Phase 6) and AI (Phase 3).
+- Revenue and usage views.

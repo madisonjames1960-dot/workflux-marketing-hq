@@ -101,6 +101,13 @@ class Settings(BaseSettings):
     # Where Facebook sends people back after they allow access (the API's public address).
     api_public_url: str = ""
 
+    # Billing (Phase 6) with Paystack. Empty key = the Billing page shows plans but paying
+    # is "not set up yet". Use a test key (sk_test_...) until going live. Paystack sends
+    # payment results to {APP_BASE_URL}/api/billing/paystack/webhook.
+    paystack_secret_key: str = ""
+    # Let people pay in US dollars too (needs USD turned on in the Paystack account).
+    paystack_usd_enabled: bool = False
+
     # Login sessions.
     session_cookie_name: str = "wmhq_session"
     # Signed out after this long without a visit (30 days, so a week away does not sign out).
@@ -177,6 +184,9 @@ class Settings(BaseSettings):
         if self.run_ai_worker is None:
             self.run_ai_worker = self.environment == "staging"
         self.gemini_api_key = self.gemini_api_key.strip()
+        self.paystack_secret_key = self.paystack_secret_key.strip()
+        if self.paystack_secret_key and not self.paystack_secret_key.startswith("sk_"):
+            raise ValueError("PAYSTACK_SECRET_KEY must be a Paystack secret key (starts with sk_)")
         if self.storage_backend == "s3":
             missing = [
                 n

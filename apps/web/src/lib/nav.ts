@@ -20,8 +20,11 @@ export const NAV: NavItem[] = [
   { label: "Approvals", href: "/approvals" },
   { label: "Tasks", href: "/tasks" },
   { label: "Integrations", href: "/integrations" },
-  { label: "Billing", phase: 6 },
+  { label: "Billing", href: "/billing" },
 ];
+
+/** Shown only to Marketing HQ platform admins. */
+export const ADMIN_NAV: NavItem[] = [{ label: "Customers and trials", href: "/admin/billing" }];
 
 export const SETTINGS_NAV: NavItem[] = [
   { label: "Business profile", href: "/onboarding" },

@@ -43,6 +43,33 @@ class TeamConflict(TeamError):
     status_code = 409
 
 
+class TeamPlanLimit(TeamError):
+    status_code = 402
+
+
+def _check_room(db: Session, organization_id: uuid.UUID, *, pending: int = 0) -> None:
+    """The organisation's plan must have room for one more person."""
+    from app.modules.billing.service import UserLimitReached, ensure_user_capacity
+
+    try:
+        ensure_user_capacity(db, organization_id, pending=pending)
+    except UserLimitReached as exc:
+        raise TeamPlanLimit(str(exc)) from exc
+
+
+def _open_invitations_except(db: Session, email: str) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(Invitation)
+        .where(
+            Invitation.accepted_at.is_(None),
+            Invitation.revoked_at.is_(None),
+            Invitation.expires_at > _now(),
+            func.lower(Invitation.email) != email,
+        )
+    )
+
+
 def _now() -> datetime:
     return datetime.now(UTC)
 
@@ -102,6 +129,7 @@ def create_invitation(
     )
     if already_member:
         raise TeamConflict("This person is already a member")
+    _check_room(db, tenant.organization.id, pending=_open_invitations_except(db, email))
 
     # A new invitation replaces any open one for the same email.
     for old in db.scalars(
@@ -229,6 +257,7 @@ def accept_invitation(db: Session, user: User, token: str) -> Organization:
     )
     if existing is not None:
         raise TeamConflict("You are already a member of this organisation")
+    _check_room(db, inv.organization_id)
     _join(db, inv, role, user)
     return org
 
@@ -240,6 +269,7 @@ def accept_invitation_as_new_user(
     inv, org, role = _load_open_invitation(db, token, None)
     if find_user_by_email(db, inv.email) is not None:
         raise TeamConflict("An account with this email already exists. Sign in, then accept.")
+    _check_room(db, inv.organization_id)
     try:
         user = register_user(db, email=inv.email, password=password, full_name=full_name)
     except ValueError as exc:
@@ -301,6 +331,8 @@ def update_member(
         _check_can_assign(tenant.role_key, role_key)
     if _would_leave_no_owner(db, membership, current_role, new_role, new_status):
         raise TeamConflict("An organisation must keep at least one active owner")
+    if new_status == "active" and membership.status != "active":
+        _check_room(db, tenant.organization.id)
 
     if role_key and role_key != current_role:
         membership.role_id = _system_role(db, role_key).id

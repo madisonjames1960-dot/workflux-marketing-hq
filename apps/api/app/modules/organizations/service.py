@@ -92,6 +92,9 @@ def create_organization(
             role_id=get_system_role(db, "owner").id,
         )
     )
+    from app.modules.billing.service import start_subscription
+
+    start_subscription(db, org_id)  # every new organisation starts a 14-day free trial
     record_event(
         db,
         action="organization.created",

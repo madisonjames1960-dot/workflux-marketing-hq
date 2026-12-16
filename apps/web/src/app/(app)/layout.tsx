@@ -8,8 +8,9 @@ import { Logo } from "@/components/ui/Logo";
 import { ApiError } from "@/lib/api";
 import { LoadingOrWaking } from "@/components/ServerWake";
 import { api, type Session } from "@/lib/api";
+import { BillingBanner } from "@/components/BillingBanner";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
-import { NAV, SETTINGS_NAV, type NavItem } from "@/lib/nav";
+import { ADMIN_NAV, NAV, SETTINGS_NAV, type NavItem } from "@/lib/nav";
 import { homeFor, useSession } from "@/lib/session";
 
 function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; onClick?: () => void }) {
@@ -69,7 +70,7 @@ function VerifyBanner({ email }: { email: string }) {
   );
 }
 
-function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+function Sidebar({ pathname, onNavigate, isAdmin }: { pathname: string; onNavigate?: () => void; isAdmin: boolean }) {
   return (
     <nav aria-label="Main" className="flex flex-col gap-6">
       <ul className="flex flex-col gap-0.5">
@@ -89,6 +90,18 @@ function Sidebar({ pathname, onNavigate }: { pathname: string; onNavigate?: () =
           ))}
         </ul>
       </div>
+      {isAdmin && (
+        <div>
+          <p className="px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-muted">Platform admin</p>
+          <ul className="flex flex-col gap-0.5">
+            {ADMIN_NAV.map((item) => (
+              <li key={item.label}>
+                <NavLink item={item} active={pathname === item.href} onClick={onNavigate} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </nav>
   );
 }
@@ -99,12 +112,22 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [workspaceKey, setWorkspaceKey] = useState("");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     if (loading) return;
     if (!session) router.replace("/login");
     else if (session.mfa_required || !session.current_organization_id) router.replace(homeFor(session));
   }, [loading, session, router]);
+
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) return;
+    // Customers get "not found" here; only platform admins see the admin links.
+    api("/api/admin/me")
+      .then(() => setIsAdmin(true))
+      .catch(() => setIsAdmin(false));
+  }, [userId]);
 
   if (loading || !session || !session.current_organization_id) return <LoadingOrWaking />;
   const current = session.organizations.find((o) => o.id === session.current_organization_id);
@@ -124,7 +147,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mb-6 px-3">
           <Logo />
         </div>
-        <Sidebar pathname={pathname} />
+        <Sidebar pathname={pathname} isAdmin={isAdmin} />
       </aside>
 
       {menuOpen && (
@@ -134,7 +157,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="mb-6 px-3">
               <Logo />
             </div>
-            <Sidebar pathname={pathname} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar pathname={pathname} isAdmin={isAdmin} onNavigate={() => setMenuOpen(false)} />
           </div>
         </div>
       )}
@@ -190,6 +213,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           />
         )}
         {!session.user.email_verified && <VerifyBanner email={session.user.email} />}
+        <BillingBanner key={session.current_organization_id} pathname={pathname} />
         <main key={`${session.current_organization_id}-${workspaceKey}`} id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           {children}
         </main>

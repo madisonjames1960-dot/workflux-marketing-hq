@@ -9,6 +9,7 @@ from app.ai.models import (
 from app.core.rate_limit_model import RateLimitCounter
 from app.modules.analytics.models import ChannelMetric
 from app.modules.audit.models import AuditEvent
+from app.modules.billing.models import Payment, PaystackPlan, Subscription
 from app.modules.business.models import BrandProfile, BusinessProfile
 from app.modules.content.models import Campaign, ContentItem, ContentReview, MarketingPlan
 from app.modules.crm.models import Lead, LeadActivity, LeadForm, LeadFormRoute
@@ -81,11 +82,14 @@ __all__ = [
     "ModelPolicy",
     "ModelProvider",
     "Organization",
+    "Payment",
+    "PaystackPlan",
     "Permission",
     "PlatformAdmin",
     "RateLimitCounter",
     "Role",
     "RolePermission",
+    "Subscription",
     "SupportAccessGrant",
     "User",
     "UserMfa",

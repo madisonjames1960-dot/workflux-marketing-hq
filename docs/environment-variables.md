@@ -19,6 +19,8 @@ Each environment (development, staging, production) has its own values. Real val
 | `APP_BASE_URL` | Yes (prod) | `https://app.workfluxhq.site` | Web app address used in email links. Must be https in staging/production |
 | `EMAIL_BACKEND` | Yes (prod) | `resend` | `resend` (real email), `console` (log only, default), `file` (local/E2E), `memory` (tests). Staging/production must use `resend` |
 | `RESEND_API_KEY` | Yes (prod) | `re_...` | Secret. A key made **only** for Marketing HQ, with "Sending access". Set it in Render's environment settings, never in git or chat |
+| `PAYSTACK_SECRET_KEY` | Yes (to take payments) | `sk_test_...` / `sk_live_...` | Secret. From Marketing HQ's **own** Paystack business (Settings → API Keys & Webhooks). Set it in Render only. Empty = the Pay buttons say online payment is not set up yet |
+| `PAYSTACK_USD_ENABLED` | No | `false` | `true` shows dollar prices too. Only after Paystack has approved USD for the business |
 | `EMAIL_FROM` | Yes (prod) | `Workflux Marketing HQ <no-reply@workfluxhq.site>` | Sender. Its domain must be verified in Resend |
 | `EMAIL_FILE_PATH` | No | `sent-emails.jsonl` | Only for `EMAIL_BACKEND=file` |
 | `REDIS_URL` | No | `redis://localhost:6379/0` | Empty = rate limits stored in PostgreSQL. Needed later for background workers |

@@ -5,7 +5,8 @@ Order of checks on a protected request:
 2. Unsafe method (POST/PUT/PATCH/DELETE) -> CSRF header     (403 if wrong)
 3. Selected organisation -> active membership in active org (403 if not)
 4. Tenant context set on the DB session (RLS takes over)
-5. Route-level permission check                             (403 if missing)
+5. Unsafe method while the plan has ended -> view-only      (402, billing paths excepted)
+6. Route-level permission check                             (403 if missing)
 """
 
 import ipaddress
@@ -129,6 +130,11 @@ def get_tenant(
         )
 
     organization, membership, role = row
+    if request.method in UNSAFE_METHODS and not _open_while_read_only(request.url.path):
+        from app.modules.billing.service import READ_ONLY_MESSAGE, is_read_only
+
+        if is_read_only(db, organization.id):
+            raise HTTPException(status.HTTP_402_PAYMENT_REQUIRED, READ_ONLY_MESSAGE)
     permissions = frozenset(
         db.scalars(select(RolePermission.permission_code).where(RolePermission.role_id == role.id))
     )
@@ -141,6 +147,17 @@ def get_tenant(
         permissions=permissions,
         workspace=_resolve_workspace(db, auth.session),
     )
+
+
+# What still works when the plan has ended and the account is view-only: paying, signing
+# in and out, moving between workspaces, and answering a support-access request.
+READ_ONLY_OPEN_PREFIXES = ("/api/billing/", "/api/auth/", "/api/support-access/")
+
+
+def _open_while_read_only(path: str) -> bool:
+    if path.startswith(READ_ONLY_OPEN_PREFIXES):
+        return True
+    return path.startswith("/api/workspaces/") and path.endswith("/select")
 
 
 def _resolve_workspace(db: Session, session: UserSession) -> Workspace:

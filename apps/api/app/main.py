@@ -14,6 +14,8 @@ from app.ai.chat_router import router as chat_router
 from app.ai.router import router as ai_router
 from app.core.config import get_settings
 from app.modules.analytics.router import router as analytics_router
+from app.modules.billing.router import admin_router as billing_admin_router
+from app.modules.billing.router import router as billing_router
 from app.modules.business.router import router as business_router
 from app.modules.content.router import router as content_router
 from app.modules.crm.finder import router as lead_finder_router
@@ -136,6 +138,8 @@ def create_app() -> FastAPI:
     app.include_router(analytics_router)
     app.include_router(protection_router)
     app.include_router(website_health_router)
+    app.include_router(billing_router)
+    app.include_router(billing_admin_router)
     return app
 
 
