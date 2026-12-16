@@ -65,18 +65,51 @@ def plans_for_display() -> list[dict]:
     ]
 
 
+def _plan_key(plan: str, interval: str, currency: str, amount: int) -> str:
+    """Saved plans are filed per price and per Paystack key (see paystack.account_tag)."""
+    return f"{plan}:{interval}:{currency}:{amount}@{paystack.account_tag()}"
+
+
+def _reusable(found: dict | None, amount: int, currency: str, interval: str) -> bool:
+    return bool(
+        found
+        and int(found.get("amount") or 0) == amount
+        and str(found.get("currency") or "").upper() == currency
+        and found.get("interval") == PAYSTACK_INTERVAL[interval]
+    )
+
+
 def plan_code(db: Session, plan: str, interval: str, currency: str) -> tuple[str, int]:
-    """Find (or create once at Paystack) the Paystack plan for this price."""
+    """Find (or create once at Paystack) the Paystack plan for this price and key."""
     amount = PLANS[plan]["prices"][currency][interval]
-    key = f"{plan}:{interval}:{currency}:{amount}"
+    base = f"{plan}:{interval}:{currency}:{amount}"
+    key = _plan_key(plan, interval, currency, amount)
     row = db.scalar(select(PaystackPlan).where(PaystackPlan.key == key))
-    if row is None:
+    if row is not None:
+        return row.plan_code, amount
+    # Plans saved earlier (before keys were tagged, or under an older key of the same
+    # business) are reused when Paystack still knows them under the current key.
+    older = db.scalars(
+        select(PaystackPlan)
+        .where(
+            (PaystackPlan.key == base) | PaystackPlan.key.startswith(f"{base}@", autoescape=True)
+        )
+        .order_by(PaystackPlan.created_at.desc())
+    ).all()
+    code = next(
+        (
+            old.plan_code
+            for old in older
+            if _reusable(paystack.fetch_plan(old.plan_code), amount, currency, interval)
+        ),
+        None,
+    )
+    if code is None:
         name = f"Marketing HQ {PLANS[plan]['name']} ({interval}, {currency})"
         code = paystack.create_plan(name, PAYSTACK_INTERVAL[interval], amount, currency)
-        row = PaystackPlan(key=key, plan_code=code, amount=amount)
-        db.add(row)
-        db.flush()
-    return row.plan_code, amount
+    db.add(PaystackPlan(key=key, plan_code=code, amount=amount))
+    db.flush()
+    return code, amount
 
 
 def callback_url() -> str:
@@ -425,7 +458,7 @@ def _link_subscription(db: Session, sub: Subscription) -> bool:
     amount = PLANS[sub.plan]["prices"][sub.currency][sub.interval]
     row = db.scalar(
         select(PaystackPlan).where(
-            PaystackPlan.key == f"{sub.plan}:{sub.interval}:{sub.currency}:{amount}"
+            PaystackPlan.key == _plan_key(sub.plan, sub.interval, sub.currency, amount)
         )
     )
     if row is not None:

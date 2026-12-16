@@ -28,14 +28,30 @@ class FakePaystack:
         self.calls: list[tuple[str, str, dict]] = []
         self.verify: dict[str, dict] = {}
         self.subscriptions: list[dict] = []
+        # One fake Paystack business per secret key: plan codes belong to one of them.
+        self.key = KEY
+        self.plans: dict[str, dict[str, dict]] = {}
+        self.plan_lookup_status = 200
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
         path = request.url.path
         self.calls.append((request.method, path, body))
-        assert request.headers["authorization"] == f"Bearer {KEY}"
-        if path == "/plan":
-            data = {"plan_code": f"PLN_{body['amount']}_{body['currency']}"}
+        assert request.headers["authorization"] == f"Bearer {self.key}"
+        plans = self.plans.setdefault(self.key, {})
+        if path == "/plan" and request.method == "POST":
+            code = f"PLN_{body['amount']}_{body['currency']}"
+            if self.key != KEY:
+                code += f"_{len(self.plans)}"
+            plans[code] = {"plan_code": code, **body}
+            data = {"plan_code": code}
+        elif path.startswith("/plan/") and request.method == "GET":
+            if self.plan_lookup_status != 200:
+                return httpx.Response(self.plan_lookup_status, json={"status": False})
+            found = plans.get(path.rsplit("/", 1)[1])
+            if found is None:
+                return httpx.Response(404, json={"status": False, "message": "Plan not found"})
+            data = found
         elif path == "/transaction/initialize":
             data = {
                 "authorization_url": "https://checkout.paystack.com/fake",
@@ -220,7 +236,63 @@ def test_paystack_plan_is_created_once_per_price(api, db, fake, acme):
         r = api.post("/api/billing/checkout", json={"plan": "starter"}, headers=h(acme))
         assert r.status_code == 200
     assert fake.paths("POST").count("/plan") == 1
-    assert db.scalar(select(PaystackPlan).where(PaystackPlan.key == "starter:monthly:NGN:1500000"))
+    row = db.scalar(
+        select(PaystackPlan).where(PaystackPlan.key == f"starter:monthly:NGN:1500000@{tag(KEY)}")
+    )
+    assert row is not None and row.plan_code == "PLN_1500000_NGN"
+
+
+def tag(key: str) -> str:
+    mode = "live" if key.startswith("sk_live_") else "test"
+    return f"{mode}-{hashlib.sha256(key.encode()).hexdigest()[:12]}"
+
+
+def checkout_plan(api, acme) -> str:
+    r = api.post("/api/billing/checkout", json={"plan": "starter"}, headers=h(acme))
+    assert r.status_code == 200, r.text
+    return r.json()["reference"]
+
+
+def test_plans_saved_before_key_tagging_are_reused(api, db, fake, acme):
+    # A plan saved by the earlier version (no key tag) that Paystack still knows.
+    old = {"plan_code": "PLN_old", "amount": 1500000, "currency": "NGN", "interval": "monthly"}
+    fake.plans[KEY] = {"PLN_old": old}
+    set_tenant_context(db, uuid.UUID(acme["current_organization_id"]), None)
+    db.add(PaystackPlan(key="starter:monthly:NGN:1500000", plan_code="PLN_old", amount=1500000))
+    db.commit()
+    checkout_plan(api, acme)
+    assert fake.paths("POST").count("/plan") == 0
+    init = [b for m, p, b in fake.calls if p == "/transaction/initialize"][-1]
+    assert init["plan"] == "PLN_old"
+
+
+def test_a_new_paystack_business_gets_its_own_plans(api, db, fake, acme, monkeypatch):
+    checkout_plan(api, acme)
+    new_key = "sk_test_second_business_key"
+    fake.key = new_key
+    monkeypatch.setattr(get_settings(), "paystack_secret_key", new_key)
+    checkout_plan(api, acme)
+    checkout_plan(api, acme)
+    assert fake.paths("POST").count("/plan") == 2  # one per business, never repeated
+    init = [b for m, p, b in fake.calls if p == "/transaction/initialize"][-1]
+    assert init["plan"] in fake.plans[new_key]
+    # Going back to the first key uses its saved plan again.
+    fake.key = KEY
+    monkeypatch.setattr(get_settings(), "paystack_secret_key", KEY)
+    checkout_plan(api, acme)
+    assert fake.paths("POST").count("/plan") == 2
+    init = [b for m, p, b in fake.calls if p == "/transaction/initialize"][-1]
+    assert init["plan"] == "PLN_1500000_NGN"
+
+
+def test_a_paystack_outage_does_not_create_duplicate_plans(api, db, fake, acme, monkeypatch):
+    checkout_plan(api, acme)
+    monkeypatch.setattr(get_settings(), "paystack_secret_key", "sk_live_real_key")
+    fake.key = "sk_live_real_key"
+    fake.plan_lookup_status = 500
+    r = api.post("/api/billing/checkout", json={"plan": "starter"}, headers=h(acme))
+    assert r.status_code == 502
+    assert fake.paths("POST").count("/plan") == 1
 
 
 def test_payment_with_wrong_amount_does_not_unlock(api, db, fake, acme):
