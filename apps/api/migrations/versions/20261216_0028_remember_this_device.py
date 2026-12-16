@@ -3,9 +3,9 @@
 Browsers where the user chose "Remember this device" skip the emailed two-step code.
 Only a hash of each device token is stored.
 
-Revision ID: 0023
-Revises: 0021
-Create Date: 2026-12-15 12:30:00.000000
+Revision ID: 0028
+Revises: 0027
+Create Date: 2026-12-16 08:40:00.000000
 """
 from collections.abc import Sequence
 
@@ -13,10 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 
 
-revision: str = '0023'
-# NOTE: the Monid lead-finder branch adds 0022 (also after 0021). Whichever of the two
-# merges second must point its down_revision at the other, so there is one head.
-down_revision: str | None = '0021'
+revision: str = '0028'
+down_revision: str | None = '0027'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
