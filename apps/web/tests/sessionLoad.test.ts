@@ -24,7 +24,7 @@ describe("loadSessionWithRetry()", () => {
       .mockRejectedValueOnce(new ApiError(0, "Cannot reach the server"))
       .mockRejectedValueOnce(new ApiError(502, "Bad gateway"))
       .mockResolvedValue({ user: "ada" });
-    const wait = vi.fn(noWait);
+    const wait = vi.fn((_ms: number) => Promise.resolve());
     await expect(loadSessionWithRetry(get, [10, 20, 30], wait)).resolves.toEqual({ user: "ada" });
     expect(get).toHaveBeenCalledTimes(3);
     expect(wait.mock.calls.map((c) => c[0])).toEqual([10, 20]);
