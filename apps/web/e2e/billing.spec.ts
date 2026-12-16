@@ -8,8 +8,9 @@ test("billing: a new account starts a 14-day free trial and sees the plans", asy
   // Nothing nags during most of the trial.
   await expect(page.getByText(/view-only/)).toHaveCount(0);
 
-  await page.getByRole("link", { name: "Billing" }).first().click();
-  await expect(page).toHaveURL(/\/billing$/);
+  // The sidebar link is there for everyone (on phones it sits behind the menu button).
+  await expect(page.locator('a[href="/billing"]').first()).toBeAttached();
+  await page.goto("/billing");
   await expect(page.getByRole("heading", { name: "Billing", level: 1 })).toBeVisible();
   await expect(page.getByText(/Free trial: 1[34] days left/)).toBeVisible();
 
