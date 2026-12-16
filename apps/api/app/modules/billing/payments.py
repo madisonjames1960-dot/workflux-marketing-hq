@@ -406,13 +406,50 @@ def handle_event(db: Session, event: dict) -> tuple[str, list]:
 # --- Cancel and card -----------------------------------------------------------------------
 
 
+LIVE_PAYSTACK_STATES = ("active", "non-renewing", "attention")
+
+
+def _link_subscription(db: Session, sub: Subscription) -> bool:
+    """Make sure we know the Paystack subscription behind a paid plan.
+
+    Paystack sends the payment and the new subscription at the same moment. If the
+    subscription arrives first, we cannot tell yet whose it is, so ask Paystack directly."""
+    if sub.provider_subscription_code and sub.provider_email_token:
+        return True
+    if not sub.provider_customer_code or not sub.plan:
+        return False
+    customer = paystack.fetch_customer(sub.provider_customer_code)
+    if not customer.get("id"):
+        return False
+    wanted = {sub.provider_plan_code} if sub.provider_plan_code else set()
+    amount = PLANS[sub.plan]["prices"][sub.currency][sub.interval]
+    row = db.scalar(
+        select(PaystackPlan).where(
+            PaystackPlan.key == f"{sub.plan}:{sub.interval}:{sub.currency}:{amount}"
+        )
+    )
+    if row is not None:
+        wanted.add(row.plan_code)
+    found = [
+        s
+        for s in paystack.list_subscriptions(customer["id"])
+        if s.get("status") in LIVE_PAYSTACK_STATES
+        and s.get("subscription_code")
+        and s.get("email_token")
+        and (s.get("plan") or {}).get("plan_code") in wanted
+    ]
+    if not found:
+        return False
+    newest = max(found, key=lambda s: str(s.get("createdAt") or s.get("created_at") or ""))
+    sub.provider_subscription_code = newest["subscription_code"]
+    sub.provider_email_token = newest["email_token"]
+    sub.provider_plan_code = (newest.get("plan") or {}).get("plan_code")
+    return True
+
+
 def cancel(db: Session, tenant: TenantContext, ip: str | None) -> Subscription:
     sub = get_subscription(db, tenant.organization.id)
-    if (
-        sub.status not in ("active", "past_due")
-        or not sub.provider_subscription_code
-        or not sub.provider_email_token
-    ):
+    if sub.status not in ("active", "past_due") or not _link_subscription(db, sub):
         raise BillingError("There is no active paid plan to cancel.")
     paystack.disable_subscription(sub.provider_subscription_code, sub.provider_email_token)
     sub.cancel_at_period_end = True
@@ -432,7 +469,7 @@ def cancel(db: Session, tenant: TenantContext, ip: str | None) -> Subscription:
 
 def card_link(db: Session, tenant: TenantContext) -> str:
     sub = get_subscription(db, tenant.organization.id)
-    if not sub.provider_subscription_code:
+    if not _link_subscription(db, sub):
         raise BillingError("There is no saved card yet.")
     return paystack.manage_link(sub.provider_subscription_code)
 

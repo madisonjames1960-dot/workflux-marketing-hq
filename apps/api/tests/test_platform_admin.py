@@ -396,3 +396,22 @@ def test_admin_without_two_step_login_is_refused(api, db, world):
     login(api, "nomfa@workfluxhq.ng")
     r = api.get("/api/admin/organizations")
     assert r.status_code == 403 and "two-step" in r.json()["detail"]
+
+
+def test_admin_emails_setting_makes_superadmins_once(api, db, monkeypatch):
+    """For hosts with no server shell: PLATFORM_ADMIN_EMAILS grants admin on start."""
+    from app.cli import grant_admins_from_settings
+    from app.core.config import get_settings
+
+    register(api, "boss@workfluxhq.ng", "Boss Org", kind="business")
+    monkeypatch.setattr(
+        get_settings(), "platform_admin_emails", " Boss@WorkfluxHQ.ng , nobody@nowhere.ng"
+    )
+    notes = grant_admins_from_settings(db)
+    assert "boss@workfluxhq.ng: now a platform superadmin" in notes
+    assert "nobody@nowhere.ng: no account yet, sign up first" in notes
+    user = db.scalar(select(User).where(User.email == "boss@workfluxhq.ng"))
+    admin = db.get(PlatformAdmin, user.id)
+    assert admin is not None and admin.role == "superadmin"
+    # Running again (every restart) changes nothing, and never downgrades an admin.
+    assert grant_admins_from_settings(db) == ["nobody@nowhere.ng: no account yet, sign up first"]

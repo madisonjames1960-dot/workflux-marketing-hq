@@ -64,6 +64,8 @@ async def lifespan(app: FastAPI):
         import asyncio
 
         asyncio.get_running_loop().create_task(asyncio.to_thread(_ai_startup))
+    if settings.platform_admin_emails:
+        _grant_admins()
     worker = None
     if settings.run_ai_worker:
         from app.ai import tasks as _tasks  # noqa: F401  (registers job handlers)
@@ -75,6 +77,19 @@ async def lifespan(app: FastAPI):
     yield
     if worker:
         worker.stop()
+
+
+def _grant_admins() -> None:
+    import logging
+
+    from app.cli import grant_admins_from_settings
+
+    log = logging.getLogger("uvicorn.error")
+    try:
+        for note in grant_admins_from_settings():
+            log.info("platform admins: %s", note)
+    except Exception:
+        log.exception("platform admins: could not apply PLATFORM_ADMIN_EMAILS")
 
 
 def _ai_startup() -> None:

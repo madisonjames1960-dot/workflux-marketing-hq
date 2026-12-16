@@ -98,6 +98,15 @@ def verify(reference: str) -> dict:
     return request("GET", f"/transaction/verify/{reference}")
 
 
+def fetch_customer(code: str) -> dict:
+    return request("GET", f"/customer/{code}")
+
+
+def list_subscriptions(customer_id: int) -> list[dict]:
+    data = request("GET", f"/subscription?customer={int(customer_id)}&perPage=50")
+    return data if isinstance(data, list) else []
+
+
 def disable_subscription(code: str, token: str) -> None:
     request("POST", "/subscription/disable", json={"code": code, "token": token})
 

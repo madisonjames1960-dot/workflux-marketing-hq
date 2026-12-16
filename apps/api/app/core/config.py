@@ -108,6 +108,11 @@ class Settings(BaseSettings):
     # Let people pay in US dollars too (needs USD turned on in the Paystack account).
     paystack_usd_enabled: bool = False
 
+    # Emails (comma-separated) made platform superadmins when the API starts, for hosts with
+    # no server shell. The person must have signed up first. Only adds, never removes:
+    # taking an email out of this list does not take admin rights away.
+    platform_admin_emails: str = ""
+
     # Login sessions.
     session_cookie_name: str = "wmhq_session"
     # Signed out after this long without a visit (30 days, so a week away does not sign out).

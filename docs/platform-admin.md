@@ -11,6 +11,11 @@ cd apps/api
 python -m app.cli grant-platform-admin --email you@workfluxhq.site --role superadmin
 ```
 
+No server shell (for example Render's free plan)? Set `PLATFORM_ADMIN_EMAILS` on the API
+service to the person's email (comma-separated for several) and let it restart. On every
+start the API makes those accounts superadmins if they are not admins yet. It only adds:
+removing an email from the list does not take admin rights away.
+
 There is no way to become an admin through the website. **The admin must then turn on
 two-step login** (authenticator app) — the admin area refuses accounts without it. After that, a superadmin can add
 other admins in the admin API.

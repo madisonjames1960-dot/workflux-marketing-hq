@@ -27,6 +27,7 @@ class FakePaystack:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict]] = []
         self.verify: dict[str, dict] = {}
+        self.subscriptions: list[dict] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content) if request.content else {}
@@ -44,6 +45,11 @@ class FakePaystack:
             data = self.verify.get(path.rsplit("/", 1)[1], {"status": "abandoned"})
         elif path == "/subscription/disable":
             data = {}
+        elif path.startswith("/customer/"):
+            data = {"id": 42, "customer_code": path.rsplit("/", 1)[1]}
+        elif path == "/subscription" and request.method == "GET":
+            assert request.url.params["customer"] == "42"
+            data = self.subscriptions
         elif path.endswith("/manage/link"):
             data = {"link": "https://paystack.com/manage/fake"}
         else:
@@ -284,6 +290,60 @@ def test_cancel_keeps_access_until_the_paid_period_ends(api, db, fake, acme):
     assert ("POST", "/subscription/disable", {"code": "SUB_1", "token": "tok_1"}) in fake.calls
     link = api.post("/api/billing/card-link", headers=h(acme)).json()["link"]
     assert link == "https://paystack.com/manage/fake"
+
+
+def test_cancel_finds_the_subscription_when_paystack_sent_it_too_early(api, db, fake, acme):
+    """Paystack sends the payment and the new subscription at the same moment. When the
+    subscription arrives first it cannot be matched, so Cancel asks Paystack for it."""
+    early = {
+        "event": "subscription.create",
+        "data": {
+            "subscription_code": "SUB_new",
+            "email_token": "tok_new",
+            "plan": {"plan_code": "PLN_1500000_NGN"},
+            "customer": {"customer_code": "CUS_acme"},
+        },
+    }
+    assert webhook(api, early).status_code == 200  # no organisation knows CUS_acme yet
+    paid_checkout(api, db, fake, acme, plan="starter")
+    sub = sub_of(db, acme["current_organization_id"])
+    assert sub.provider_subscription_code is None
+    fake.subscriptions = [
+        {  # someone's other plan on the same Paystack customer: not ours
+            "subscription_code": "SUB_other",
+            "email_token": "tok_other",
+            "status": "active",
+            "plan": {"plan_code": "PLN_999_NGN"},
+            "createdAt": "2026-12-16T18:30:00Z",
+        },
+        {
+            "subscription_code": "SUB_old",
+            "email_token": "tok_old",
+            "status": "cancelled",
+            "plan": {"plan_code": "PLN_1500000_NGN"},
+            "createdAt": "2026-11-01T10:00:00Z",
+        },
+        {
+            "subscription_code": "SUB_new",
+            "email_token": "tok_new",
+            "status": "active",
+            "plan": {"plan_code": "PLN_1500000_NGN"},
+            "createdAt": "2026-12-16T18:18:14Z",
+        },
+    ]
+    r = api.post("/api/billing/cancel", headers=h(acme))
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "cancelled"
+    assert ("POST", "/subscription/disable", {"code": "SUB_new", "token": "tok_new"}) in fake.calls
+    assert sub_of(db, acme["current_organization_id"]).provider_subscription_code == "SUB_new"
+
+
+def test_cancel_says_so_when_paystack_has_no_live_subscription(api, db, fake, acme):
+    paid_checkout(api, db, fake, acme, plan="starter")
+    r = api.post("/api/billing/cancel", headers=h(acme))
+    assert r.status_code == 400
+    assert "/subscription/disable" not in fake.paths("POST")
+    assert sub_of(db, acme["current_organization_id"]).status == "active"
 
 
 # --- Paystack webhooks -------------------------------------------------------------------------

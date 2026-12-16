@@ -32,6 +32,33 @@ def grant_platform_admin(email: str, role: str) -> int:
     return 0
 
 
+def grant_admins_from_settings(db: Session | None = None) -> list[str]:
+    """Make each email in PLATFORM_ADMIN_EMAILS a superadmin if it is not an admin yet.
+    Safe to run on every start: existing admins are left as they are."""
+    from app.core.config import get_settings
+    from app.modules.identity.service import find_user_by_email
+    from app.modules.platform.models import PlatformAdmin
+    from app.modules.platform.service import add_admin
+
+    if db is None:
+        with Session(get_engine()) as own:
+            notes = grant_admins_from_settings(own)
+            own.commit()
+            return notes
+    emails = [e.strip().lower() for e in get_settings().platform_admin_emails.split(",")]
+    notes: list[str] = []
+    for email in dict.fromkeys(e for e in emails if e):
+        user = find_user_by_email(db, email)
+        if user is None:
+            notes.append(f"{email}: no account yet, sign up first")
+            continue
+        set_platform_admin_context(db, user.id)
+        if db.get(PlatformAdmin, user.id) is None:
+            add_admin(db, None, email=email, role="superadmin")
+            notes.append(f"{email}: now a platform superadmin")
+    return notes
+
+
 def provision_db_role() -> int:
     """Create the restricted app login using the owner login (or update its password).
 

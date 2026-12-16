@@ -138,6 +138,7 @@ def card_link(
         link = payments.card_link(db, tenant)
     except service.BillingError as exc:
         raise _fail(db, exc) from exc
+    db.commit()
     return CardLinkOut(link=link)
 
 
