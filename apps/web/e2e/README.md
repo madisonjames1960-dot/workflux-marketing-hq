@@ -13,6 +13,13 @@ Real browser (desktop + phone size) → real web app → real backend → real d
    uvicorn app.main:app --port 8801
    ```
 
+   CI also blocks the backend's own web requests (`HTTPS_PROXY=http://127.0.0.1:9`), so
+   background checks never wait on outside sites:
+
+   ```
+   HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost uvicorn app.main:app --port 8801
+   ```
+
 3. Build and test the web app (API_ORIGIN is fixed at build time):
 
    ```

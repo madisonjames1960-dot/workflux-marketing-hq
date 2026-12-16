@@ -138,13 +138,21 @@ jobs:
             -c "CREATE DATABASE wmhq_e2e OWNER wmhq_app"
           cd apps/api
           alembic upgrade head
-          nohup uvicorn app.main:app --port 8801 > /tmp/api.log 2>&1 &
+          # No internet for the API's own web requests (brand scans, certificate search,
+          # domain records): they fail at once instead of waiting on outside sites.
+          # A slow outside site kept the one background worker busy, so other tests'
+          # jobs (like send now) waited past their time limit.
+          HTTPS_PROXY=http://127.0.0.1:9 HTTP_PROXY=http://127.0.0.1:9 NO_PROXY=127.0.0.1,localhost \
+            nohup uvicorn app.main:app --port 8801 > /tmp/api.log 2>&1 &
           for i in $(seq 1 30); do curl -sf localhost:8801/api/health/ready && break; sleep 1; done
       - name: End-to-end tests (real browser, desktop + phone)
         working-directory: apps/web
         run: |
           npx playwright install --with-deps chromium
           npx playwright test
+      - name: Show the backend log on failure
+        if: failure()
+        run: tail -n 400 /tmp/api.log || true
       - name: Upload test traces on failure
         if: failure()
         uses: actions/upload-artifact@v6
