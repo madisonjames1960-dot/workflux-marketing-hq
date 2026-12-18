@@ -8,7 +8,8 @@ The old start command ran three separate programs (provision-db-role, alembic, u
 Each one loaded Python and the app again, which takes many seconds on a small free server.
 This does the same three steps, but loads everything once and skips work that is not
 needed: the owner login is only used when the app login needs fixing, and migrations only
-run when the database is behind.
+run when the database is behind. The database steps run while the app code loads, and the
+server only starts taking requests once both are done.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -58,27 +60,48 @@ def migrate_if_needed() -> str:
         engine.dispose()
 
 
+def _database_steps(started: float, result: dict[str, object]) -> None:
+    """Login check and migrations. Runs beside the app import: most of its time is spent
+    waiting on the database (which may itself be waking up), not on this server's CPU."""
+    try:
+        from app.cli import provision_db_role
+
+        code = provision_db_role()
+        result["code"] = code
+        if code != 0:
+            return
+        _step("database login checked", started)
+        print(f"start-up: {migrate_if_needed()}", flush=True)
+        _step("migrations checked", started)
+    except BaseException as exc:  # reported and re-raised in the main thread
+        result["error"] = exc
+
+
 def main() -> int:
     started = time.monotonic()
     os.chdir(API_DIR)
     if str(API_DIR) not in sys.path:
         sys.path.insert(0, str(API_DIR))
 
-    from app.cli import provision_db_role
-
-    code = provision_db_role()
-    if code != 0:
-        return code
-    _step("database login checked", started)
-
-    print(f"start-up: {migrate_if_needed()}", flush=True)
-    _step("migrations checked", started)
+    result: dict[str, object] = {}
+    db = threading.Thread(
+        target=_database_steps, args=(started, result), name="db-start", daemon=True
+    )
+    db.start()
 
     import uvicorn
 
     from app.main import app
 
     _step("app loaded", started)
+    db.join()
+    if "error" in result:
+        raise result["error"]  # type: ignore[misc]
+    code = int(result.get("code", 1))  # type: ignore[call-overload]
+    if code != 0:
+        return code
+    _step("ready to serve", started)
+
     uvicorn.run(
         app,
         # Render routes traffic to this port from outside the container.
