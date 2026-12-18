@@ -1,21 +1,22 @@
-"use client";
+import type { Metadata } from "next";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { FrontPage } from "@/components/FrontPage";
 
-import { LoadingOrWaking } from "@/components/ServerWake";
-import { homeFor, useSession, wasSignedIn } from "@/lib/session";
+export const metadata: Metadata = {
+  title: { absolute: "Workflux Marketing HQ · Your AI marketing team" },
+  description:
+    "Twelve AI marketing employees who plan, write, design and track your marketing. You approve everything before it goes out.",
+};
+
+// Runs before the page shows: people who were signed in last time skip the front page,
+// so they never see it flash before the app opens.
+const SIGNED_IN_CHECK = `try{if(localStorage.getItem("wmhq_signed_in")==="1")document.documentElement.classList.add("wmhq-in")}catch(e){}`;
 
 export default function Home() {
-  const { session, loading } = useSession();
-  const router = useRouter();
-  useEffect(() => {
-    // New visitors go straight to the login page: no waiting for a sleeping server.
-    if (!wasSignedIn()) {
-      router.replace("/login");
-      return;
-    }
-    if (!loading) router.replace(session ? homeFor(session) : "/login");
-  }, [loading, session, router]);
-  return <LoadingOrWaking />;
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_CHECK }} />
+      <FrontPage />
+    </>
+  );
 }

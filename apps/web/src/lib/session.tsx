@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 
 import { api, setCsrfToken, type Session } from "./api";
 import { loadSessionWithRetry } from "./sessionLoad";
+import { setApiCacheScope } from "./useApi";
 
 type SessionState = {
   session: Session | null;
@@ -49,6 +50,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const setSession = useCallback((s: Session | null) => {
     setCsrfToken(s?.csrf_token ?? null);
+    // Remembered page data belongs to one user in one organisation.
+    setApiCacheScope(s ? `${s.user.id}:${s.current_organization_id ?? ""}` : "");
     rememberSignedIn(s !== null);
     setSessionState(s);
   }, []);

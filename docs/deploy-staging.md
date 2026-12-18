@@ -16,7 +16,8 @@ for normal work:
 - `MIGRATION_DATABASE_URL` = Neon's owner connection string (setup and migrations only).
 - On every start the backend runs `python -m app.cli provision-db-role`, which creates (or
   updates the password of) the restricted login `wmhq_app` (no superuser, no BYPASSRLS, rows
-  only) and proves it is restricted.
+  only) and proves it is restricted. When the login already works and is restricted, it
+  checks that and stops (no owner login needed).
 - The app connects as `wmhq_app` (built from `MIGRATION_DATABASE_URL` + `APP_DB_PASSWORD`).
 - In staging/production the backend **refuses to start** if its login could skip RLS.
 
@@ -38,7 +39,14 @@ Use Neon's connection string with **connection pooling turned off** (the direct 
 | `RESEND_API_KEY` | Marketing HQ's own Resend key — **you paste this** |
 
 Build: `cd apps/api && pip install -r requirements.txt`
-Start: `cd apps/api && python -m app.cli provision-db-role && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+Start: `cd apps/api && python -m app.serve`
+
+`app.serve` does the same three steps as the older start command below, in one Python
+process, so a cold start (the free plan sleeps after 15 idle minutes) loads the code once
+instead of three times. It only runs migrations when the database is behind.
+
+Older start command (still works, slower to wake):
+`cd apps/api && python -m app.cli provision-db-role && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 
 ## Web app (Vercel → workflux-marketing-hq)
 

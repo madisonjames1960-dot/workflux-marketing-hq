@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { ApiError, api } from "@/lib/api";
+import { clearApiCache } from "@/lib/useApi";
 import type { Workspace } from "@/lib/types";
 
 /**
@@ -32,6 +33,7 @@ export function WorkspaceSwitcher({ canManage, onSwitched }: { canManage: boolea
     }
     try {
       await api(`/api/workspaces/${id}/select`, { method: "POST" });
+      clearApiCache(); // remembered pages belong to the old client workspace
       setCurrent(id);
       onSwitched(id);
     } catch (e) {

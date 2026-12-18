@@ -6,7 +6,7 @@
  *   It is sent as X-CSRF-Token on every POST/PUT/PATCH/DELETE.
  */
 
-import { whenAwake } from "./serverWake";
+import { markAsleep, noteServerAnswered, whenAwake } from "./serverWake";
 
 export type OrganizationSummary = {
   id: string;
@@ -77,6 +77,12 @@ function labelFor(field: string): string {
   return labels[field] ?? field;
 }
 
+/** The host's own "waking up" page (not JSON from our API) means the server is asleep. */
+function hostWakingPage(r: Response): boolean {
+  if (![502, 503, 504].includes(r.status)) return false;
+  return !(r.headers.get("content-type") ?? "").includes("application/json");
+}
+
 /** Upload a file (multipart form). The browser sets the content type and boundary. */
 export async function upload<T>(path: string, form: FormData): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -88,6 +94,11 @@ export async function upload<T>(path: string, form: FormData): Promise<T> {
   } catch {
     throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
   }
+  if (hostWakingPage(response)) {
+    markAsleep();
+    throw new ApiError(503, "The server was waking up. Please try again in a moment.");
+  }
+  noteServerAnswered();
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 413) throw new ApiError(413, "This file is too big.");
@@ -105,18 +116,30 @@ export async function api<T>(
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (method !== "GET" && csrfToken) headers["X-CSRF-Token"] = csrfToken;
 
-  await whenAwake();
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      method,
-      headers,
-      credentials: "same-origin",
-      body: options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
-  } catch {
-    throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
+  const send = async (): Promise<Response> => {
+    await whenAwake();
+    try {
+      return await fetch(path, {
+        method,
+        headers,
+        credentials: "same-origin",
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      });
+    } catch {
+      throw new ApiError(0, "Cannot reach the server. Check your connection and try again.");
+    }
+  };
+  let response = await send();
+  if (hostWakingPage(response)) {
+    // The server fell asleep since it last answered. Wait for it, then (for reads only,
+    // which are safe to repeat) try once more.
+    markAsleep();
+    if (method !== "GET") {
+      throw new ApiError(503, "The server was waking up. Please try again in a moment.");
+    }
+    response = await send();
   }
+  if (!hostWakingPage(response)) noteServerAnswered();
 
   if (response.status === 204) return undefined as T;
   const body = await response.json().catch(() => null);

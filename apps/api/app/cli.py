@@ -59,6 +59,41 @@ def grant_admins_from_settings(db: Session | None = None) -> list[str]:
     return notes
 
 
+def app_role_ready(database_url: str) -> bool:
+    """True if the app login already works, cannot skip Row-Level Security, and may read and
+    write every table. Then provisioning has nothing to do. Any doubt returns False, so the
+    full provisioning runs as before."""
+    from sqlalchemy import create_engine, pool, text
+
+    from app.core.database import UnsafeDatabaseRole, check_role_is_restricted
+
+    engine = create_engine(
+        database_url, poolclass=pool.NullPool, connect_args={"connect_timeout": 10}
+    )
+    try:
+        check_role_is_restricted(engine)
+        with engine.connect() as conn:
+            missing = conn.execute(
+                text(
+                    """
+                    SELECT count(*) FROM pg_tables t
+                    WHERE t.schemaname = 'public'
+                      AND NOT has_table_privilege(
+                          current_user,
+                          format('%I.%I', t.schemaname, t.tablename),
+                          'SELECT, INSERT, UPDATE, DELETE')
+                    """
+                )
+            ).scalar_one()
+        return missing == 0
+    except UnsafeDatabaseRole:
+        raise
+    except Exception:
+        return False
+    finally:
+        engine.dispose()
+
+
 def provision_db_role() -> int:
     """Create the restricted app login using the owner login (or update its password).
 
@@ -75,6 +110,10 @@ def provision_db_role() -> int:
     s = get_settings()
     if not (s.migration_database_url and s.app_db_password):
         print("provision-db-role: skipped (MIGRATION_DATABASE_URL / APP_DB_PASSWORD not set)")
+        return 0
+    if app_role_ready(s.database_url):
+        # Nothing to change: skip the owner login and its password update (faster start).
+        print(f"provision-db-role: '{s.app_db_role}' is ready and restricted (no change needed)")
         return 0
     engine = create_engine(s.migration_database_url, poolclass=pool.NullPool)
     with engine.begin() as conn:

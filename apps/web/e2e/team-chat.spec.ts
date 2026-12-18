@@ -42,7 +42,7 @@ test("Social accounts can be added by username", async ({ page }) => {
   await expect(page.getByText(/doesn't look like a X \(Twitter\) username/)).toBeVisible();
 });
 
-test("sleeping server: pages open at once, a small note explains the wait", async ({ page }) => {
+test("sleeping server: the front page shows at once and its light turns ready", async ({ page }) => {
   let calls = 0;
   await page.route("**/api/health", async (route) => {
     calls += 1;
@@ -52,14 +52,21 @@ test("sleeping server: pages open at once, a small note explains the wait", asyn
     }
     return route.continue();
   });
-  // A new visitor to "/" goes straight to the login form, without waiting for the server.
+  // A new visitor sees the front page straight away, while the server wakes.
   await page.goto("/");
-  await expect(page).toHaveURL(/\/login$/);
-  await expect(page.getByLabel("Email")).toBeVisible({ timeout: 3_000 });
-  await expect(page.getByText(/Connecting to the server/)).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("A full marketing team");
+  await expect(page.getByRole("heading", { name: "Meet your team" })).toBeVisible();
+  await expect(page.getByText(/Waking up the server/).first()).toBeVisible({ timeout: 5_000 });
   await expect(page.getByText("host loading page")).toHaveCount(0);
-  // Once the server answers, the note goes away.
-  await expect(page.getByText(/Connecting to the server/)).toHaveCount(0, { timeout: 20_000 });
+  // One message only: the corner banner stays hidden behind the status light.
+  await expect(page.getByText(/Connecting to the server/)).toHaveCount(0);
+  // Once the server answers, the light turns green.
+  await expect(page.getByText("Server ready").first()).toBeVisible({ timeout: 20_000 });
+  // Sign in goes on to the login form, which shows the same light.
+  await page.getByRole("link", { name: "Sign in" }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByText("Server ready")).toBeVisible();
 });
 
 test("sleeping server: signed-in pages show our own wake-up screen, then the app", async ({ page }) => {
@@ -73,6 +80,8 @@ test("sleeping server: signed-in pages show our own wake-up screen, then the app
     }
     return route.continue();
   });
+  // The server last answered long ago (it has gone back to sleep).
+  await page.evaluate(() => sessionStorage.clear());
   await page.goto("/overview");
   await expect(page.getByRole("heading", { name: "Waking up your marketing team…" })).toBeVisible();
   await expect(page.getByText(/Connecting to the server/)).toHaveCount(0);

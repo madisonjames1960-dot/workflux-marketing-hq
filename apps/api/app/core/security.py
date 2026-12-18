@@ -11,7 +11,16 @@ from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatc
 _hasher = PasswordHasher()
 
 # Used when an email is unknown, so a failed login takes the same time either way.
-_DUMMY_HASH = _hasher.hash("not-a-real-password-used-for-timing-only")
+# Made on first use, not at start-up: hashing is slow on a small server and delays waking.
+_dummy_hash: str | None = None
+
+
+def _dummy() -> str:
+    global _dummy_hash
+    if _dummy_hash is None:
+        _dummy_hash = _hasher.hash("not-a-real-password-used-for-timing-only")
+    return _dummy_hash
+
 
 PASSWORD_MIN = 10
 PASSWORD_MAX = 128
@@ -38,7 +47,7 @@ def hash_password(password: str) -> str:
 
 def verify_password(password: str, password_hash: str | None) -> bool:
     try:
-        return _hasher.verify(password_hash or _DUMMY_HASH, password) and bool(password_hash)
+        return _hasher.verify(password_hash or _dummy(), password) and bool(password_hash)
     except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
 

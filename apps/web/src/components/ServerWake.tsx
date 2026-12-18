@@ -17,8 +17,16 @@ function setFullScreen(delta: number) {
   screenListeners.forEach((fn) => fn());
 }
 
+/** Hide the small corner banner while this component is on the page (it shows its own status). */
+export function useHideWakeBanner(): void {
+  useEffect(() => {
+    setFullScreen(1);
+    return () => setFullScreen(-1);
+  }, []);
+}
+
 /** true once the server has been asleep for longer than a normal answer takes. */
-function useSlowWake(): { slow: boolean; seconds: number } {
+export function useSlowWake(): { slow: boolean; seconds: number; awake: boolean } {
   const [awake, setAwake] = useState(isAwake);
   const [elapsed, setElapsed] = useState(0);
 
@@ -36,7 +44,7 @@ function useSlowWake(): { slow: boolean; seconds: number } {
     };
   }, []);
 
-  return { slow: !awake && elapsed >= QUICK_MS, seconds: Math.round(elapsed / 1000) };
+  return { slow: !awake && elapsed >= QUICK_MS, seconds: Math.round(elapsed / 1000), awake };
 }
 
 /**
@@ -72,10 +80,7 @@ export function ServerWakeBanner() {
 
 /** Full-page waiting screen, for signed-in pages that cannot show anything without data. */
 export function WakingScreen({ seconds }: { seconds: number }) {
-  useEffect(() => {
-    setFullScreen(1);
-    return () => setFullScreen(-1);
-  }, []);
+  useHideWakeBanner();
   return (
     <main className="flex min-h-screen flex-col items-center justify-center gap-6 px-6 text-center" aria-live="polite">
       <Logo />

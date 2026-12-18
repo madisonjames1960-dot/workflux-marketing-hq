@@ -129,6 +129,9 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "X-CSRF-Token"],
     )
+    from app.core.timing import RequestTimingMiddleware
+
+    app.add_middleware(RequestTimingMiddleware)
     app.include_router(health_router)
     app.include_router(auth_router)
     app.include_router(org_router)
