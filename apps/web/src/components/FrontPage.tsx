@@ -133,7 +133,7 @@ export function FrontPage() {
             <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50">
               Sign in
             </Link>
-            <Link href="/register" className={`${primaryLink} hidden sm:inline-flex`}>
+            <Link href="/register" className={primaryLink.replace("inline-flex", "hidden sm:inline-flex")}>
               Start free trial
             </Link>
           </nav>
