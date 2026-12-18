@@ -27,9 +27,23 @@ const GROUPS = ["Domain and certificate", "Website security", "Email", "Exposed 
 const ICON: Record<Item["status"], string> = { good: "✅", warn: "⚠️", bad: "❌", unknown: "❔" };
 const STATUS_WORD: Record<Item["status"], string> = { good: "good", warn: "could be better", bad: "needs fixing", unknown: "could not tell" };
 
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 function days(iso: string | null | undefined): number | null {
   if (!iso) return null;
+  const m = DATE_ONLY.exec(iso);
+  if (m) {
+    // A typed date: count calendar days from today, whatever the time of day.
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - today) / 86_400_000);
+  }
   return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
+}
+
+function shownDate(iso: string): string {
+  const m = DATE_ONLY.exec(iso);
+  return (m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(iso)).toLocaleDateString();
 }
 
 function ExpiryTile({ label, iso, typed }: { label: string; iso: string | null | undefined; typed?: boolean }) {
@@ -42,7 +56,7 @@ function ExpiryTile({ label, iso, typed }: { label: string; iso: string | null |
         <>
           <p className={`text-lg font-semibold ${tone}`}>{d !== null && d < 0 ? "Expired" : `${d} days left`}</p>
           <p className="text-xs text-muted">
-            {new Date(iso).toLocaleDateString()}
+            {shownDate(iso)}
             {typed ? " (date you entered)" : ""}
           </p>
         </>
@@ -86,7 +100,7 @@ function DomainResult({ r, canManage, onChange }: { r: Result; canManage: boolea
       ) : (
         <div className="flex flex-col gap-5" data-testid={`health-${r.domain}`}>
           <div className="grid grid-cols-2 gap-2">
-            <ExpiryTile label="Domain name" iso={r.domain_expires_at ?? (r.manual_domain_expiry ? `${r.manual_domain_expiry}T12:00:00Z` : null)} typed={!r.domain_expires_at && !!r.manual_domain_expiry} />
+            <ExpiryTile label="Domain name" iso={r.domain_expires_at ?? r.manual_domain_expiry ?? null} typed={!r.domain_expires_at && !!r.manual_domain_expiry} />
             <ExpiryTile label="Security certificate (SSL)" iso={r.ssl_expires_at} />
           </div>
           {needsDate && canManage && (

@@ -55,7 +55,7 @@ test("sleeping server: the front page shows at once and its light turns ready", 
   // A new visitor sees the front page straight away, while the server wakes.
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("A full marketing team");
-  await expect(page.getByRole("heading", { name: "Meet your team" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Meet your team", exact: true })).toBeVisible();
   await expect(page.getByText(/Waking up the server/).first()).toBeVisible({ timeout: 5_000 });
   await expect(page.getByText("host loading page")).toHaveCount(0);
   // One message only: the corner banner stays hidden behind the status light.
