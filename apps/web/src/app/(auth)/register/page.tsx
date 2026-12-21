@@ -49,7 +49,7 @@ export default function RegisterPage() {
     <form onSubmit={submit} className="flex flex-col gap-5" noValidate>
       <div>
         <h1 className="text-xl font-semibold">Create your account</h1>
-        <p className="mt-1 text-sm text-muted">Set up your business and meet your AI marketing team.</p>
+        <p className="mt-1 text-sm text-muted">Set up your business and meet your AI marketing team. New accounts are approved by our team before first use.</p>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       <TextField label="Your full name" name="full_name" autoComplete="name" required value={form.full_name} onChange={update("full_name")} />

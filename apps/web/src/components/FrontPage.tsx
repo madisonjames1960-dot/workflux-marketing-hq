@@ -134,7 +134,7 @@ export function FrontPage() {
               Sign in
             </Link>
             <Link href="/register" className={primaryLink.replace("inline-flex", "hidden sm:inline-flex")}>
-              Start free trial
+              Request access
             </Link>
           </nav>
         </div>
@@ -165,7 +165,7 @@ export function FrontPage() {
                   Sign in
                 </Link>
                 <Link href="/register" className={secondaryLink}>
-                  Start 14-day free trial
+                  Request access
                 </Link>
                 <a href="#features" className="inline-flex min-h-11 items-center justify-center px-2 text-sm font-semibold text-brand-600 hover:underline">
                   See what it does
@@ -255,13 +255,13 @@ export function FrontPage() {
 
         <section className="mx-auto max-w-6xl px-4 py-14 text-center sm:px-6">
           <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Ready to meet your team?</h2>
-          <p className="mx-auto mt-2 max-w-xl text-muted">Start with a 14-day free trial, or sign in if you already have an account.</p>
+          <p className="mx-auto mt-2 max-w-xl text-muted">Create an account and we will email you once it is approved, or sign in if you already have one.</p>
           <div className="mt-5 flex justify-center">
             <ServerStatus />
           </div>
           <div className="mt-5 flex flex-col justify-center gap-3 sm:flex-row">
             <Link href="/register" className={primaryLink}>
-              Start 14-day free trial
+              Request access
             </Link>
             <Link href="/login" className={secondaryLink}>
               Sign in
