@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api";
 import { LoadingOrWaking } from "@/components/ServerWake";
 import { api, type Session } from "@/lib/api";
 import { BillingBanner } from "@/components/BillingBanner";
+import { WaitingForApproval } from "@/components/WaitingForApproval";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { ADMIN_NAV, NAV, SETTINGS_NAV, type NavItem } from "@/lib/nav";
 import { homeFor, useSession } from "@/lib/session";
@@ -70,11 +71,23 @@ function VerifyBanner({ email }: { email: string }) {
   );
 }
 
-function Sidebar({ pathname, onNavigate, isAdmin }: { pathname: string; onNavigate?: () => void; isAdmin: boolean }) {
+function Sidebar({
+  pathname,
+  onNavigate,
+  isAdmin,
+  billingOn,
+}: {
+  pathname: string;
+  onNavigate?: () => void;
+  isAdmin: boolean;
+  billingOn: boolean;
+}) {
+  // While billing is switched off there is nothing to pay, so the Billing link is hidden.
+  const items = billingOn ? NAV : NAV.filter((item) => item.href !== "/billing");
   return (
     <nav aria-label="Main" className="flex flex-col gap-6">
       <ul className="flex flex-col gap-0.5">
-        {NAV.map((item) => (
+        {items.map((item) => (
           <li key={item.label}>
             <NavLink item={item} active={pathname === item.href} onClick={onNavigate} />
           </li>
@@ -130,6 +143,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   }, [userId]);
 
   if (loading || !session || !session.current_organization_id) return <LoadingOrWaking />;
+  // Not approved yet (or declined, or access removed): only the waiting screen.
+  if (session.approval) return <WaitingForApproval />;
+  const billingOn = session.billing_enabled !== false;
   const current = session.organizations.find((o) => o.id === session.current_organization_id);
 
   async function switchTo(id: string) {
@@ -147,7 +163,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="mb-6 px-3">
           <Logo />
         </div>
-        <Sidebar pathname={pathname} isAdmin={isAdmin} />
+        <Sidebar pathname={pathname} isAdmin={isAdmin} billingOn={billingOn} />
       </aside>
 
       {menuOpen && (
@@ -157,7 +173,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <div className="mb-6 px-3">
               <Logo />
             </div>
-            <Sidebar pathname={pathname} isAdmin={isAdmin} onNavigate={() => setMenuOpen(false)} />
+            <Sidebar pathname={pathname} isAdmin={isAdmin} billingOn={billingOn} onNavigate={() => setMenuOpen(false)} />
           </div>
         </div>
       )}
@@ -213,7 +229,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           />
         )}
         {!session.user.email_verified && <VerifyBanner email={session.user.email} />}
-        <BillingBanner key={session.current_organization_id} pathname={pathname} />
+        {billingOn && <BillingBanner key={session.current_organization_id} pathname={pathname} />}
         <main key={`${session.current_organization_id}-${workspaceKey}`} id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 lg:py-8">
           {children}
         </main>

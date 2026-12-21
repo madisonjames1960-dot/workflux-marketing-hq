@@ -14,6 +14,7 @@ from app.modules.email.service import deliver
 from app.modules.identity import devices, email_flows, mfa
 from app.modules.identity.models import UserSession
 from app.modules.identity.schemas import (
+    ApprovalOut,
     EmailTokenRequest,
     ForgotPasswordRequest,
     LoginRequest,
@@ -38,6 +39,7 @@ from app.modules.identity.service import (
     revoke_session,
     user_organizations,
 )
+from app.modules.organizations import approval
 from app.modules.organizations.models import Membership
 from app.modules.organizations.service import OrganizationError, create_organization
 
@@ -70,12 +72,23 @@ def _session_out(db: Session, session: UserSession, user) -> SessionOut:
             mfa_enabled=True,
             mfa_required=True,
         )
+    organizations = user_organizations(db, user.id)
+    current = next((o for o in organizations if o["id"] == session.current_organization_id), None)
+    waiting = None
+    if current is not None and current["approval_status"] != "approved":
+        waiting = ApprovalOut(
+            status=current["approval_status"],
+            message=approval.MESSAGES.get(current["approval_status"], approval.MESSAGES["pending"]),
+            organization_name=current["name"],
+        )
     return SessionOut(
         user=UserOut.model_validate(user),
-        organizations=user_organizations(db, user.id),
+        organizations=organizations,
         current_organization_id=session.current_organization_id,
         csrf_token=session.csrf_token,
         mfa_enabled=mfa.is_enabled(db, user.id),
+        billing_enabled=get_settings().billing_enabled,
+        approval=waiting,
     )
 
 
@@ -114,9 +127,11 @@ def register(
         db, user=user, organization_id=org.id, ip=ip, user_agent=request.headers.get("user-agent")
     )
     email = email_flows.verification_email(db, user)
+    # New organisations wait for a platform admin (unless approval is switched off).
+    waiting = approval.mark_new_signup(db, org, user)
     out = _session_out(db, session, user)
     db.commit()
-    background.add_task(deliver, [email])
+    background.add_task(deliver, [email, *waiting])
     _set_cookie(response, token)
     return out
 

@@ -130,6 +130,11 @@ def get_tenant(
         )
 
     organization, membership, role = row
+    from app.modules.organizations import approval
+
+    if not approval.is_approved(organization):
+        # Signed up but not approved yet (or declined, or access removed): nothing works.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, approval.message_for(organization))
     if request.method in UNSAFE_METHODS and not _open_while_read_only(request.url.path):
         from app.modules.billing.service import READ_ONLY_MESSAGE, is_read_only
 

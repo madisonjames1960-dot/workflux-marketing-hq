@@ -28,6 +28,6 @@ test("billing: a new account starts a 14-day free trial and sees the plans", asy
   await expect(page.getByRole("button", { name: "Choose Starter" })).toBeDisabled();
 
   // Customers never see the platform admin page.
-  await expect(page.getByRole("link", { name: "Customers and trials" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Customers" })).toHaveCount(0);
   await expectNoSidewaysScroll(page);
 });

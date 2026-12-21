@@ -107,6 +107,11 @@ class Settings(BaseSettings):
     paystack_secret_key: str = ""
     # Let people pay in US dollars too (needs USD turned on in the Paystack account).
     paystack_usd_enabled: bool = False
+    # Billing switched off: no plans, trials or Pay buttons, and nobody is made view-only for
+    # not paying. The billing code and data stay, so BILLING_ENABLED=true brings it all back.
+    billing_enabled: bool = False
+    # New sign-ups wait until a platform admin approves their organisation.
+    signup_approval_required: bool = True
 
     # Emails (comma-separated) made platform superadmins when the API starts, for hosts with
     # no server shell. The person must have signed up first. Only adds, never removes:

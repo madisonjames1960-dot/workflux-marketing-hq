@@ -18,6 +18,7 @@ from app.core.security import (
 from app.core.tenancy import set_tenant_context
 from app.modules.audit.service import record_event
 from app.modules.identity.models import User, UserSession
+from app.modules.organizations import approval
 from app.modules.organizations.models import Membership, Organization, Role
 
 
@@ -142,6 +143,13 @@ def user_organizations(db: Session, user_id: uuid.UUID) -> list[dict]:
         .order_by(Organization.name)
     ).all()
     return [
-        {"id": o.id, "name": o.name, "slug": o.slug, "kind": o.kind, "role": role or "custom"}
+        {
+            "id": o.id,
+            "name": o.name,
+            "slug": o.slug,
+            "kind": o.kind,
+            "role": role or "custom",
+            "approval_status": approval.status_for(o),
+        }
         for o, role in rows
     ]

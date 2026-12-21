@@ -14,6 +14,8 @@ export type OrganizationSummary = {
   slug: string;
   kind: "business" | "agency";
   role: string;
+  /** approved, or pending / declined / removed while the organisation may not be used. */
+  approval_status?: "pending" | "approved" | "declined" | "removed";
 };
 
 export type Session = {
@@ -23,6 +25,10 @@ export type Session = {
   csrf_token: string;
   mfa_enabled: boolean;
   mfa_required: boolean;
+  /** False while billing is switched off: no plans, trials or Pay buttons. */
+  billing_enabled?: boolean;
+  /** Set while the current organisation is waiting for approval, or was declined or removed. */
+  approval?: { status: "pending" | "declined" | "removed"; message: string; organization_name: string } | null;
 };
 
 export class ApiError extends Error {

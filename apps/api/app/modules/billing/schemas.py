@@ -36,6 +36,8 @@ class OverviewOut(BaseModel):
     currencies: list[str]
     plans: list[PlanOut]
     has_saved_card: bool
+    # False while billing is switched off: no plans or Pay buttons.
+    billing_enabled: bool = True
 
 
 class CheckoutIn(BaseModel):
@@ -92,11 +94,23 @@ class AdminBillingRow(AccessOut):
     owner_name: str | None
     owner_email: str | None
     active_members: int
+    approval_status: str = "approved"
+    approval_decided_at: datetime | None = None
 
 
 class AdminBillingPage(BaseModel):
     items: list[AdminBillingRow]
     total: int
+    # How many organisations are waiting for approval (whatever the filter).
+    waiting: int = 0
+    billing_enabled: bool = True
+    approval_required: bool = True
+
+
+class AdminApprovalAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: Literal["approve", "decline", "remove"]
 
 
 class AdminBillingAction(BaseModel):

@@ -11,6 +11,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.modules.billing.models import Subscription
 from app.modules.billing.plans import PLANS, TRIAL_DAYS
 from app.modules.organizations.models import Membership
@@ -138,8 +139,23 @@ def access(sub: Subscription | None, at: datetime | None = None) -> dict:
     }
 
 
+def billing_enabled() -> bool:
+    """False while billing is switched off (BILLING_ENABLED): nobody pays and nothing locks.
+    Subscriptions, trial dates and payments are kept as they are."""
+    return get_settings().billing_enabled
+
+
 def is_read_only(db: Session, organization_id: uuid.UUID) -> bool:
+    if not billing_enabled():
+        return False
     return access(get_subscription(db, organization_id))["state"] == "read_only"
+
+
+def require_billing_on() -> None:
+    if not billing_enabled():
+        raise BillingConflict(
+            "Marketing HQ is not taking payments right now, so there is nothing to pay."
+        )
 
 
 # --- User limits -------------------------------------------------------------------------
@@ -160,6 +176,8 @@ def ensure_user_capacity(
 
     `pending` counts open invitations that would also take a place when accepted.
     """
+    if not billing_enabled():
+        return
     info = access(get_subscription(db, organization_id))
     limit = info["max_users"]
     if limit is None:

@@ -9,7 +9,23 @@ import { PageSpinner } from "@/components/ui/Spinner";
 import { ApiError, api } from "@/lib/api";
 import { type AdminBillingRow, formatDay } from "@/lib/billing";
 
-type Page = { items: AdminBillingRow[]; total: number };
+type Page = { items: AdminBillingRow[]; total: number; waiting: number; billing_enabled: boolean; approval_required: boolean };
+type ApprovalFilter = "" | "pending" | "approved" | "removed" | "declined";
+
+const FILTERS: { key: ApprovalFilter; label: string }[] = [
+  { key: "pending", label: "Waiting" },
+  { key: "approved", label: "Approved" },
+  { key: "removed", label: "Removed" },
+  { key: "declined", label: "Declined" },
+  { key: "", label: "All" },
+];
+
+const APPROVAL: Record<AdminBillingRow["approval_status"], { label: string; tone: "brand" | "green" | "amber" | "red" | "neutral" }> = {
+  pending: { label: "Waiting", tone: "amber" },
+  approved: { label: "Approved", tone: "green" },
+  declined: { label: "Declined", tone: "neutral" },
+  removed: { label: "Access removed", tone: "red" },
+};
 
 /** What the admin needs at a glance: the plan, and the day free use ends. */
 function describe(r: AdminBillingRow): { label: string; tone: "brand" | "green" | "amber" | "red" | "neutral"; until: string } {
@@ -32,14 +48,18 @@ function canExtend(r: AdminBillingRow) {
 export default function AdminBillingPage() {
   const [page, setPage] = useState<Page | null>(null);
   const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<ApprovalFilter>("pending");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback(async (q: string) => {
+  const load = useCallback(async (q: string, approval: ApprovalFilter) => {
     try {
-      const params = q.trim() ? `?search=${encodeURIComponent(q.trim())}` : "";
-      setPage(await api<Page>(`/api/admin/billing${params}`));
+      const params = new URLSearchParams();
+      if (q.trim()) params.set("search", q.trim());
+      if (approval) params.set("approval_status", approval);
+      const query = params.toString();
+      setPage(await api<Page>(`/api/admin/billing${query ? `?${query}` : ""}`));
     } catch (e) {
       setError(
         e instanceof ApiError && e.status === 404
@@ -52,8 +72,49 @@ export default function AdminBillingPage() {
   }, []);
 
   useEffect(() => {
-    load("");
+    load("", "pending");
   }, [load]);
+
+  async function decide(r: AdminBillingRow, action: "approve" | "decline" | "remove") {
+    if (action === "remove" && !window.confirm(`Turn off access for ${r.name}? Their data is kept, and you can approve them again later.`)) return;
+    if (action === "decline" && !window.confirm(`Decline ${r.name}? You can still approve them later.`)) return;
+    setError(null);
+    setNotice(null);
+    setBusy(r.organization_id);
+    try {
+      await api<AdminBillingRow>(`/api/admin/billing/${r.organization_id}/approval`, { method: "POST", body: { action } });
+      const done = action === "approve" ? "approved. We emailed the owner." : action === "decline" ? "declined." : "no longer has access.";
+      setNotice(`${r.name}: ${done}`);
+      await load(search, filter);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "That did not work");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function ApprovalButtons({ r }: { r: AdminBillingRow }) {
+    const loading = busy === r.organization_id;
+    return (
+      <div className="flex flex-wrap gap-2">
+        {r.approval_status !== "approved" && (
+          <Button loading={loading} onClick={() => decide(r, "approve")}>
+            Approve
+          </Button>
+        )}
+        {r.approval_status === "pending" && (
+          <Button variant="secondary" disabled={loading} onClick={() => decide(r, "decline")}>
+            Decline
+          </Button>
+        )}
+        {r.approval_status === "approved" && (
+          <Button variant="ghost" disabled={loading} onClick={() => decide(r, "remove")}>
+            Remove access
+          </Button>
+        )}
+      </div>
+    );
+  }
 
   async function act(r: AdminBillingRow, body: Record<string, unknown>, done: string) {
     setError(null);
@@ -121,10 +182,15 @@ export default function AdminBillingPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-semibold">Customers and trials</h1>
+        <h1 className="text-2xl font-semibold">Customers</h1>
         <p className="mt-1 text-sm text-muted">
-          Everyone using Marketing HQ, their plan, and the day their free trial ends. {page.total} in total.
+          New sign-ups can use Marketing HQ only after you approve them. People an approved organisation invites get in
+          without your approval.
+          {page.billing_enabled ? " Plans and free trial end dates are shown too." : ""}
         </p>
+        {!page.approval_required && (
+          <p className="mt-2 text-sm text-amber-700">Approval is switched off on the server, so new sign-ups get in straight away.</p>
+        )}
       </div>
       {error && <Alert tone="error">{error}</Alert>}
       {notice && <Alert tone="success">{notice}</Alert>}
@@ -132,7 +198,7 @@ export default function AdminBillingPage() {
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
-          load(search);
+          load(search, filter);
         }}
       >
         <label className="flex-1">
@@ -149,6 +215,24 @@ export default function AdminBillingPage() {
         </Button>
       </form>
 
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter customers">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key || "all"}
+            role="tab"
+            aria-selected={filter === f.key}
+            onClick={() => {
+              setFilter(f.key);
+              load(search, f.key);
+            }}
+            className={`min-h-10 rounded-full border px-4 text-sm font-medium ${filter === f.key ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"}`}
+          >
+            {f.label}
+            {f.key === "pending" && page.waiting > 0 ? ` (${page.waiting})` : ""}
+          </button>
+        ))}
+      </div>
+
       {/* Phones: one card per customer. */}
       <ul className="flex flex-col gap-3 md:hidden">
         {page.items.map((r) => {
@@ -160,14 +244,19 @@ export default function AdminBillingPage() {
                   <p className="truncate font-semibold">{r.name}</p>
                   <p className="truncate text-xs text-muted">{r.owner_email ?? "No owner"}</p>
                 </div>
-                <Badge tone={d.tone}>{d.label}</Badge>
+                <Badge tone={APPROVAL[r.approval_status].tone}>{APPROVAL[r.approval_status].label}</Badge>
               </div>
-              <p className="mt-2 text-sm">{d.until}</p>
+              {page.billing_enabled && (
+                <p className="mt-2 text-sm">
+                  {d.label}: {d.until}
+                </p>
+              )}
               <p className="mt-1 text-xs text-muted">
                 {r.active_members} {r.active_members === 1 ? "person" : "people"} · joined {formatDay(r.created_at)}
               </p>
-              <div className="mt-3">
-                <Actions r={r} />
+              <div className="mt-3 flex flex-col gap-2">
+                <ApprovalButtons r={r} />
+                {page.billing_enabled && <Actions r={r} />}
               </div>
             </li>
           );
@@ -180,8 +269,9 @@ export default function AdminBillingPage() {
           <thead className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-muted">
             <tr>
               <th className="px-4 py-3">Customer</th>
-              <th className="px-4 py-3">Plan</th>
-              <th className="px-4 py-3">Free until / paid until</th>
+              <th className="px-4 py-3">Access</th>
+              {page.billing_enabled && <th className="px-4 py-3">Plan</th>}
+              {page.billing_enabled && <th className="px-4 py-3">Free until / paid until</th>}
               <th className="px-4 py-3">People</th>
               <th className="px-4 py-3">Joined</th>
               <th className="px-4 py-3">
@@ -199,13 +289,21 @@ export default function AdminBillingPage() {
                     <p className="text-xs text-muted">{r.owner_email ?? "No owner"}</p>
                   </td>
                   <td className="px-4 py-3">
-                    <Badge tone={d.tone}>{d.label}</Badge>
+                    <Badge tone={APPROVAL[r.approval_status].tone}>{APPROVAL[r.approval_status].label}</Badge>
                   </td>
-                  <td className="px-4 py-3">{d.until}</td>
+                  {page.billing_enabled && (
+                    <td className="px-4 py-3">
+                      <Badge tone={d.tone}>{d.label}</Badge>
+                    </td>
+                  )}
+                  {page.billing_enabled && <td className="px-4 py-3">{d.until}</td>}
                   <td className="px-4 py-3">{r.active_members}</td>
                   <td className="px-4 py-3 text-muted">{formatDay(r.created_at)}</td>
                   <td className="px-4 py-3">
-                    <Actions r={r} />
+                    <div className="flex flex-col gap-2">
+                      <ApprovalButtons r={r} />
+                      {page.billing_enabled && <Actions r={r} />}
+                    </div>
                   </td>
                 </tr>
               );
@@ -213,7 +311,9 @@ export default function AdminBillingPage() {
           </tbody>
         </table>
       </div>
-      {page.items.length === 0 && <p className="text-sm text-muted">No customers match that search.</p>}
+      {page.items.length === 0 && (
+        <p className="text-sm text-muted">{filter === "pending" && !search.trim() ? "Nobody is waiting for approval." : "No customers match."}</p>
+      )}
     </div>
   );
 }

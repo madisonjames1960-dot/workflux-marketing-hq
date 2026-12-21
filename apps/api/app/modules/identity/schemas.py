@@ -42,6 +42,16 @@ class OrganizationSummary(BaseModel):
     slug: str
     kind: str
     role: str
+    # approved, or pending / declined / removed while the organisation may not be used.
+    approval_status: str = "approved"
+
+
+class ApprovalOut(BaseModel):
+    """Set on the session while the current organisation is not approved."""
+
+    status: str
+    message: str
+    organization_name: str
 
 
 class SessionOut(BaseModel):
@@ -53,6 +63,9 @@ class SessionOut(BaseModel):
     mfa_enabled: bool = False
     # True right after the password step: send the code to /api/auth/mfa/verify next.
     mfa_required: bool = False
+    # False while billing is switched off: no plans, trials or Pay buttons.
+    billing_enabled: bool = True
+    approval: ApprovalOut | None = None
 
 
 class MfaCode(BaseModel):

@@ -20,6 +20,9 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-not-for-real-use")
 # Fixed, test-only encryption key (32 bytes, base64). Never used outside tests.
 os.environ.setdefault("DATA_ENCRYPTION_KEY", "dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nLSEhISE=")
 # Redis database 15 is reserved for tests and wiped before each test.
+# Older tests cover billing and open sign-up; test_approval.py switches these for its checks.
+os.environ["BILLING_ENABLED"] = "true"
+os.environ["SIGNUP_APPROVAL_REQUIRED"] = "false"
 os.environ["EMAIL_BACKEND"] = "memory"
 os.environ["STORAGE_BACKEND"] = "memory"
 os.environ["APP_BASE_URL"] = "http://testserver-web"

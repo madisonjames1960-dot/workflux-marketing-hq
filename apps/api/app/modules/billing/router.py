@@ -24,6 +24,7 @@ from app.modules.billing import payments, paystack, service
 from app.modules.billing.models import Subscription
 from app.modules.billing.schemas import (
     AccessOut,
+    AdminApprovalAction,
     AdminBillingAction,
     AdminBillingPage,
     AdminBillingRow,
@@ -37,6 +38,7 @@ from app.modules.billing.schemas import (
 )
 from app.modules.email.service import deliver
 from app.modules.identity.models import User
+from app.modules.organizations import approval
 from app.modules.organizations.models import Membership, Organization, Role
 
 log = logging.getLogger(__name__)
@@ -73,6 +75,7 @@ def overview(
         currencies=payments.allowed_currencies(),
         plans=payments.plans_for_display(),
         has_saved_card=bool(sub.provider_subscription_code),
+        billing_enabled=service.billing_enabled(),
     )
     db.commit()  # keeps a subscription created just now for an older organisation
     return out
@@ -86,6 +89,7 @@ def checkout(
     db: Session = Depends(get_db),
 ) -> CheckoutOut:
     try:
+        service.require_billing_on()
         result = payments.start_checkout(
             db,
             tenant,
@@ -135,6 +139,7 @@ def card_link(
     tenant: TenantContext = Depends(require_permission(MANAGE)), db: Session = Depends(get_db)
 ) -> CardLinkOut:
     try:
+        service.require_billing_on()
         link = payments.card_link(db, tenant)
     except service.BillingError as exc:
         raise _fail(db, exc) from exc
@@ -200,12 +205,15 @@ def _admin_row(db: Session, org: Organization, sub: Subscription | None) -> Admi
         owner_name=owner[0] if owner else None,
         owner_email=owner[1] if owner else None,
         active_members=service.active_members(db, org.id),
+        approval_status=org.approval_status,
+        approval_decided_at=org.approval_decided_at,
     )
 
 
 @admin_router.get("", response_model=AdminBillingPage)
 def admin_list(
     search: str | None = Query(None, max_length=100),
+    approval_status: str | None = Query(None, pattern="^(pending|approved|declined|removed)$"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     admin: AdminContext = Depends(get_platform_admin),
@@ -228,11 +236,59 @@ def admin_list(
         query = query.where(
             or_(func.lower(Organization.name).like(like), Organization.slug.like(like), owner_match)
         )
+    if approval_status:
+        query = query.where(Organization.approval_status == approval_status)
     total = db.scalar(select(func.count()).select_from(query.subquery()))
+    waiting = db.scalar(
+        select(func.count())
+        .select_from(Organization)
+        .where(Organization.approval_status == "pending")
+    )
     rows = db.execute(
         query.order_by(Organization.created_at.desc()).limit(limit).offset(offset)
     ).all()
-    return AdminBillingPage(items=[_admin_row(db, o, s) for o, s in rows], total=total)
+    return AdminBillingPage(
+        items=[_admin_row(db, o, s) for o, s in rows],
+        total=total,
+        waiting=waiting or 0,
+        billing_enabled=service.billing_enabled(),
+        approval_required=approval.required(),
+    )
+
+
+@admin_router.post("/{org_id}/approval", response_model=AdminBillingRow)
+def admin_approval(
+    org_id: uuid.UUID,
+    body: AdminApprovalAction,
+    background: BackgroundTasks,
+    admin: AdminContext = Depends(require_superadmin),
+    db: Session = Depends(get_db),
+) -> AdminBillingRow:
+    """Approve a waiting sign-up, decline it, or take an approved organisation's access away.
+    Nothing is deleted; a removed or declined organisation can be approved later."""
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Organisation not found")
+    before = org.approval_status
+    try:
+        emails = approval.decide(db, org, body.action)
+    except approval.ApprovalError as exc:
+        db.rollback()
+        raise HTTPException(exc.status_code, str(exc)) from exc
+    record_event(
+        db,
+        action=f"platform.approval_{body.action}",
+        organization_id=org_id,
+        actor_user_id=admin.user.id,
+        target_type="organization",
+        target_id=str(org_id),
+        details={"from": before, "to": org.approval_status},
+    )
+    sub = db.scalar(select(Subscription).where(Subscription.organization_id == org_id))
+    row = _admin_row(db, org, sub)
+    db.commit()
+    background.add_task(deliver, emails)
+    return row
 
 
 @admin_router.post("/{org_id}", response_model=AdminBillingRow)

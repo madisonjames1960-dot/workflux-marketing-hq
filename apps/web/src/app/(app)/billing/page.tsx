@@ -147,6 +147,14 @@ export default function BillingPage() {
   if (!overview) {
     return error ? <Alert tone="error">{error}</Alert> : <PageSpinner label={busy === "confirm" ? "Checking your payment" : "Loading billing"} />;
   }
+  if (overview.billing_enabled === false) {
+    return (
+      <div className="flex flex-col gap-3">
+        <h1 className="text-2xl font-semibold">Billing</h1>
+        <p className="text-sm text-muted">There is nothing to pay. Your organisation has full access to Marketing HQ.</p>
+      </div>
+    );
+  }
   const a = overview.access;
   const paidPlan = a.status === "active" || a.status === "past_due";
   const isCurrent = (plan: string) =>

@@ -103,6 +103,9 @@ jobs:
       STORAGE_LOCAL_PATH: /tmp/wmhq-e2e-uploads
       # Browser tests sign up many accounts from one address.
       REGISTER_LIMIT_PER_IP_HOUR: "500"
+      # The browser tests cover billing and open sign-up, which are switched off by default.
+      BILLING_ENABLED: "true"
+      SIGNUP_APPROVAL_REQUIRED: "false"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v5

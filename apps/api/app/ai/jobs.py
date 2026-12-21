@@ -140,7 +140,13 @@ def run_job(db: Session, job_id: uuid.UUID, org_id: uuid.UUID, attempt: int) -> 
         return job.status if job else "missing"
 
     from app.modules.billing.service import is_read_only, postpone_job
+    from app.modules.organizations import approval
 
+    org_row = db.get(Organization, org_id)
+    if org_row is not None and not approval.is_approved(org_row):
+        # Access was removed (or never approved): the work waits until it is approved again.
+        postpone_job(db, job_id)
+        return "paused"
     if is_read_only(db, org_id):
         # The plan has ended: the work waits and carries on by itself once they pay.
         postpone_job(db, job_id)

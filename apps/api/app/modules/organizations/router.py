@@ -2,7 +2,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.deps import AuthContext, TenantContext, get_auth, get_tenant, require_permission
 from app.modules.audit.service import record_event
+from app.modules.email.service import deliver
+from app.modules.organizations import approval
 from app.modules.organizations.models import Workspace
 from app.modules.organizations.schemas import (
     OrganizationCreate,
@@ -28,7 +30,10 @@ router = APIRouter(prefix="/api", tags=["organizations"])
 
 @router.post("/organizations", response_model=OrganizationOut, status_code=status.HTTP_201_CREATED)
 def create_org(
-    body: OrganizationCreate, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+    body: OrganizationCreate,
+    background: BackgroundTasks,
+    auth: AuthContext = Depends(get_auth),
+    db: Session = Depends(get_db),
 ) -> OrganizationOut:
     """Create another organisation (the user becomes its owner and switches to it)."""
     try:
@@ -42,9 +47,12 @@ def create_org(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "That organisation name is taken. Try another."
         ) from exc
+    # A new organisation waits for a platform admin, like a new sign-up.
+    waiting = approval.mark_new_signup(db, org, auth.user)
     auth.session.current_organization_id = org.id
     out = OrganizationOut.model_validate(org)
     db.commit()
+    background.add_task(deliver, waiting)
     return out
 
 

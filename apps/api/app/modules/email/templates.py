@@ -315,3 +315,72 @@ def payment_failed(to: str, *, org: str, usable_until, link: str) -> EmailMessag
         "You are getting this because you pay for this account.",
     )
     return EmailMessage(to, f"{title} · {BRAND}", html, _text(title, lines, link), "payment_failed")
+
+
+# --- Sign-up approval ----------------------------------------------------------------------
+
+
+def signup_waiting(to: str, name: str, org: str) -> EmailMessage:
+    title = "Your account is waiting for approval"
+    html = _layout(
+        title,
+        [
+            f"Hi {escape(name)},",
+            f"Thanks for signing up <strong>{escape(org)}</strong>. Your account is waiting for "
+            "approval. We will email you as soon as it is approved.",
+        ],
+        None,
+        "If you did not create a Workflux Marketing HQ account, you can ignore this email.",
+    )
+    text = _text(
+        title,
+        [
+            f"Hi {name},",
+            f"Thanks for signing up {org}. Your account is waiting for approval.",
+            "We will email you as soon as it is approved.",
+        ],
+        None,
+    )
+    return EmailMessage(to, f"{title} · {BRAND}", html, text, "signup_waiting")
+
+
+def signup_for_admin(to: str, name: str, email: str, org: str, link: str) -> EmailMessage:
+    title = f"New sign-up waiting: {org}"
+    html = _layout(
+        title,
+        [
+            f"{escape(name)} ({escape(email)}) signed up with the organisation "
+            f"<strong>{escape(org)}</strong>.",
+            "They can't use Marketing HQ until you approve them.",
+        ],
+        ("Approve or decline", link),
+        "You get this because you are a Marketing HQ platform admin.",
+    )
+    text = _text(
+        title,
+        [f"{name} ({email}) signed up with the organisation {org}.", "Approve or decline here:"],
+        link,
+    )
+    return EmailMessage(
+        to, f"{title} · {BRAND}", html, text, "signup_for_admin", links={"admin": link}
+    )
+
+
+def account_approved(to: str, name: str, org: str, link: str) -> EmailMessage:
+    title = "Your account is approved"
+    html = _layout(
+        title,
+        [
+            f"Hi {escape(name)},",
+            f"Good news: <strong>{escape(org)}</strong> has been approved, so you can now use "
+            "Workflux Marketing HQ.",
+        ],
+        ("Open Marketing HQ", link),
+        "You get this because you signed up for Workflux Marketing HQ.",
+    )
+    text = _text(
+        title, [f"Hi {name},", f"{org} has been approved. You can now use Marketing HQ:"], link
+    )
+    return EmailMessage(
+        to, f"{title} · {BRAND}", html, text, "account_approved", links={"open": link}
+    )

@@ -32,6 +32,8 @@ export type Overview = {
   currencies: ("NGN" | "USD")[];
   plans: Plan[];
   has_saved_card: boolean;
+  /** False while billing is switched off. */
+  billing_enabled?: boolean;
 };
 
 export type PaymentRow = {
@@ -55,6 +57,8 @@ export type AdminBillingRow = Access & {
   owner_name: string | null;
   owner_email: string | null;
   active_members: number;
+  approval_status: "pending" | "approved" | "declined" | "removed";
+  approval_decided_at: string | null;
 };
 
 export function formatMoney(amount: number, currency: "NGN" | "USD"): string {

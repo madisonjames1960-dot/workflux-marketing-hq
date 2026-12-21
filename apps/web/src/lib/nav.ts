@@ -24,7 +24,7 @@ export const NAV: NavItem[] = [
 ];
 
 /** Shown only to Marketing HQ platform admins. */
-export const ADMIN_NAV: NavItem[] = [{ label: "Customers and trials", href: "/admin/billing" }];
+export const ADMIN_NAV: NavItem[] = [{ label: "Customers", href: "/admin/billing" }];
 
 export const SETTINGS_NAV: NavItem[] = [
   { label: "Business profile", href: "/onboarding" },

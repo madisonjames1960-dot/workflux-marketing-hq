@@ -5,11 +5,13 @@ Every table here except `permissions` is protected by PostgreSQL Row-Level Secur
 """
 
 import uuid
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    DateTime,
     ForeignKey,
     Index,
     Numeric,
@@ -25,6 +27,8 @@ from app.core.models import Timestamps, UUIDPrimaryKey
 
 ORG_KINDS = ("business", "agency")
 ORG_STATUSES = ("active", "suspended", "closed")
+# pending: signed up, waiting for a platform admin. removed: was approved, access taken away.
+ORG_APPROVAL_STATUSES = ("pending", "approved", "declined", "removed")
 MEMBERSHIP_STATUSES = ("active", "invited", "disabled")
 
 
@@ -33,6 +37,9 @@ class Organization(UUIDPrimaryKey, Timestamps, Base):
     __table_args__ = (
         CheckConstraint(f"kind IN {ORG_KINDS}", name="kind_valid"),
         CheckConstraint(f"status IN {ORG_STATUSES}", name="status_valid"),
+        CheckConstraint(
+            f"approval_status IN {ORG_APPROVAL_STATUSES}", name="approval_status_valid"
+        ),
     )
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)
@@ -41,6 +48,11 @@ class Organization(UUIDPrimaryKey, Timestamps, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="active")
     # Set by a platform admin; empty means the platform default (AI_DEFAULT_MONTHLY_BUDGET_USD).
     ai_monthly_budget_usd: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    # Whether a platform admin has let this organisation use Marketing HQ.
+    approval_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, server_default="approved"
+    )
+    approval_decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Workspace(UUIDPrimaryKey, Timestamps, Base):
