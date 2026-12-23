@@ -187,7 +187,7 @@ export function IdentityTab({
         </Card>
       </fieldset>
       {canEdit && (
-        <div className="sticky bottom-0 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 sm:mx-0 sm:rounded-lg sm:border">
+        <div className="sticky bottom-0 -mx-4 border-t border-slate-200 bg-surface/95 px-4 py-3 sm:mx-0 sm:rounded-lg sm:border">
           <Button type="button" full loading={saving} onClick={save}>
             Save brand
           </Button>

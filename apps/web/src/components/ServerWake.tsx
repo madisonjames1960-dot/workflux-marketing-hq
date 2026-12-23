@@ -70,7 +70,7 @@ export function ServerWakeBanner() {
       aria-live="polite"
       className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
-      <div className="flex max-w-md items-center gap-3 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm text-slate-700 shadow-lg">
+      <div className="flex max-w-md items-center gap-3 rounded-full border border-slate-200 bg-surface px-4 py-2 text-sm text-slate-700 shadow-lg">
         <span aria-hidden className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-brand-100 border-t-brand-500" />
         <span>Connecting to the server… the first visit can take up to a minute.</span>
       </div>

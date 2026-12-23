@@ -69,7 +69,7 @@ export function SocialProfiles({ canManage }: { canManage: boolean }) {
                 <li key={p.id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 p-3 text-sm">
                   <span className="min-w-0">
                     <span className="block font-medium">{p.platform_label}</span>
-                    <a href={p.url} target="_blank" rel="noopener noreferrer" className="block truncate text-brand-600 underline">
+                    <a href={p.url} target="_blank" rel="noopener noreferrer" className="block truncate text-brand-400 underline">
                       {shown(p)}
                     </a>
                   </span>
@@ -89,7 +89,7 @@ export function SocialProfiles({ canManage }: { canManage: boolean }) {
                 <select
                   value={platform}
                   onChange={(e) => setPlatform(e.target.value)}
-                  className="min-h-11 rounded-lg border border-slate-300 bg-white px-3"
+                  className="min-h-11 rounded-lg border border-slate-300 bg-surface px-3"
                 >
                   {data.platforms.map((x) => (
                     <option key={x.code} value={x.code}>

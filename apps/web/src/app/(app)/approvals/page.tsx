@@ -50,7 +50,7 @@ export default function ApprovalsPage() {
           </h2>
           <ul className="flex flex-col gap-2">
             {campaigns.data.map((c) => (
-              <li key={c.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+              <li key={c.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="truncate font-semibold">{c.name}</p>
                   <p className="text-xs text-muted">
@@ -74,9 +74,9 @@ export default function ApprovalsPage() {
       ) : (
         <ul className="flex flex-col gap-4">
           {items.data.map((i) => (
-            <li key={i.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
+            <li key={i.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface p-4">
               <div>
-                <Link href={`/content/${i.id}`} className="font-semibold text-brand-700 hover:underline">
+                <Link href={`/content/${i.id}`} className="font-semibold text-brand-300 hover:underline">
                   {i.title}
                 </Link>
                 <p className="text-xs text-muted">

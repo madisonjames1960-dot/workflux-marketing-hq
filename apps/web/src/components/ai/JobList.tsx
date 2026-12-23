@@ -116,7 +116,7 @@ export function JobList({ query, refreshKey, canCancel, empty }: { query: string
         const finished = j.status === "succeeded" || j.status === "failed";
         const topic = j.input?.inputs ? Object.values(j.input.inputs).find((v) => typeof v === "string") : undefined;
         return (
-          <li key={j.id} className="rounded-xl border border-slate-200 bg-white" data-testid="ai-job">
+          <li key={j.id} className="rounded-xl border border-slate-200 bg-surface" data-testid="ai-job">
             <button
               type="button"
               onClick={() => setOpen(isOpen ? null : j.id)}
@@ -133,7 +133,7 @@ export function JobList({ query, refreshKey, canCancel, empty }: { query: string
               </span>
               <span className="flex shrink-0 items-center gap-2">
                 <Badge tone={st.tone}>{st.text}</Badge>
-                {finished && <span className="text-sm text-brand-600">{isOpen ? "Hide" : "Open"}</span>}
+                {finished && <span className="text-sm text-brand-400">{isOpen ? "Hide" : "Open"}</span>}
               </span>
             </button>
             {isActive(j) && canCancel && (

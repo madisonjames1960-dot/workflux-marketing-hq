@@ -51,7 +51,7 @@ export default function OverviewPage() {
       )}
       {p?.onboarding_completed_at && (
         <Card title="Brand Centre" description="Your brand, logo, files and knowledge for the AI team.">
-          <Link href="/brand" className="text-sm font-medium text-brand-600 hover:underline">
+          <Link href="/brand" className="text-sm font-medium text-brand-400 hover:underline">
             Open Brand Centre →
           </Link>
         </Card>
@@ -80,7 +80,7 @@ export default function OverviewPage() {
       </Alert>
       <div className="grid gap-4 sm:grid-cols-2">
         <Card title="Your team" description="Invite colleagues and choose what they can do.">
-          <Link href="/team" className="text-sm font-medium text-brand-600 hover:underline">
+          <Link href="/team" className="text-sm font-medium text-brand-400 hover:underline">
             Manage team →
           </Link>
         </Card>
@@ -88,7 +88,7 @@ export default function OverviewPage() {
           title="Account security"
           description={session?.mfa_enabled ? "Two-step login is on." : "Protect your account with two-step login."}
         >
-          <Link href="/settings/security" className="text-sm font-medium text-brand-600 hover:underline">
+          <Link href="/settings/security" className="text-sm font-medium text-brand-400 hover:underline">
             {session?.mfa_enabled ? "View security settings →" : "Turn on two-step login →"}
           </Link>
         </Card>

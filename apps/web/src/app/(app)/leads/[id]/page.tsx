@@ -99,7 +99,7 @@ export default function LeadPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/leads" className="text-sm text-brand-600 hover:underline">
+        <Link href="/leads" className="text-sm text-brand-400 hover:underline">
           ← Leads
         </Link>
         <h1 className="mt-2 break-words text-2xl font-semibold">{lead.name}</h1>
@@ -107,7 +107,7 @@ export default function LeadPage() {
           {SOURCE_LABEL[lead.source]} · added {new Date(lead.created_at).toLocaleDateString()} · {lead.marketing_consent ? "agreed to marketing messages" : "no marketing consent"}
         </p>
         {safeLinkedIn(lead.linkedin_url) && (
-          <a href={safeLinkedIn(lead.linkedin_url)!} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-600 underline">
+          <a href={safeLinkedIn(lead.linkedin_url)!} target="_blank" rel="noopener noreferrer" className="text-sm text-brand-400 underline">
             LinkedIn profile
           </a>
         )}

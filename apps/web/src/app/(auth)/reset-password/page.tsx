@@ -44,7 +44,7 @@ function ResetInner() {
       <div className="flex flex-col gap-4">
         <h1 className="text-xl font-semibold">Password changed</h1>
         <Alert tone="success">Your new password is set. For safety, you were signed out everywhere.</Alert>
-        <Link href="/login" className="text-sm font-medium text-brand-600 hover:underline">
+        <Link href="/login" className="text-sm font-medium text-brand-400 hover:underline">
           Sign in with your new password →
         </Link>
       </div>
@@ -60,7 +60,7 @@ function ResetInner() {
       <Button type="submit" loading={busy} disabled={!token} full>
         Save new password
       </Button>
-      <Link href="/forgot-password" className="text-center text-sm text-brand-600 hover:underline">
+      <Link href="/forgot-password" className="text-center text-sm text-brand-400 hover:underline">
         Need a new link?
       </Link>
     </form>

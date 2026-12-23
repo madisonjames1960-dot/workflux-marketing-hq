@@ -25,10 +25,10 @@ export default function AITeamPage() {
           <li key={e.code}>
             <Link
               href={`/ai-team/${e.code}`}
-              className={`flex h-full flex-col gap-2 rounded-xl border bg-white p-4 transition-colors hover:border-brand-500 ${e.code === "director" ? "border-brand-300" : "border-slate-200"}`}
+              className={`flex h-full flex-col gap-2 rounded-xl border bg-surface p-4 transition-colors hover:border-brand-500 ${e.code === "director" ? "border-brand-300" : "border-slate-200"}`}
             >
               <div className="flex items-center gap-3">
-                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-700">
+                <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 font-semibold text-brand-300">
                   {e.name[0]}
                 </span>
                 <span className="min-w-0">

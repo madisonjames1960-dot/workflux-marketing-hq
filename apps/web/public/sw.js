@@ -3,7 +3,7 @@
  * Privacy rule: never cache /api/* or any signed-in page. Only the app's own static files
  * (scripts, styles, icons) and one offline page are cached.
  */
-const VERSION = "wmhq-v1"; // bump when offline.html changes
+const VERSION = "wmhq-v2"; // bump when offline.html changes
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
 

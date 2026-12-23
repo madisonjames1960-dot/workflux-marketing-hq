@@ -16,7 +16,7 @@ export function TextField({ label, hint, error, className = "", ...rest }: Base 
         {...rest}
         aria-invalid={error ? true : undefined}
         aria-describedby={[hint && hintId, error && errorId].filter(Boolean).join(" ") || undefined}
-        className={`min-h-11 rounded-lg border bg-white px-3 py-2 text-base text-ink placeholder:text-slate-400 sm:text-sm ${error ? "border-red-500" : "border-slate-300"}`}
+        className={`min-h-11 rounded-lg border bg-surface px-3 py-2 text-base text-ink placeholder:text-slate-400 sm:text-sm ${error ? "border-red-500" : "border-slate-300"}`}
       />
       {hint && !error && (
         <p id={hintId} className="text-xs text-muted">
@@ -47,7 +47,7 @@ export function SelectField({
       <select
         id={id}
         {...rest}
-        className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-ink sm:text-sm"
+        className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-surface px-3 py-2 text-base text-ink sm:text-sm"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

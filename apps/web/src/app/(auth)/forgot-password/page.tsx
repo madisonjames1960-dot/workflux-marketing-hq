@@ -45,7 +45,7 @@ export default function ForgotPasswordPage() {
           </Button>
         </>
       )}
-      <Link href="/login" className="text-center text-sm font-medium text-brand-600 hover:underline">
+      <Link href="/login" className="text-center text-sm font-medium text-brand-400 hover:underline">
         Back to sign in
       </Link>
     </form>

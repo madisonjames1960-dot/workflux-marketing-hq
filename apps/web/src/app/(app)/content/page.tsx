@@ -51,7 +51,7 @@ function CalendarView() {
           <ul className="flex flex-col gap-2">
             {list.map((i) => (
               <li key={i.id}>
-                <Link href={`/content/${i.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-brand-500">
+                <Link href={`/content/${i.id}`} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-surface p-3 hover:border-brand-500">
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{i.title}</span>
                     <span className="block text-xs text-muted">
@@ -151,7 +151,7 @@ export default function ContentStudioPage() {
             role="tab"
             aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
-            className={`min-h-11 whitespace-nowrap border-b-2 px-3 text-sm font-medium ${tab === t.key ? "border-brand-500 text-brand-700" : "border-transparent text-slate-600"}`}
+            className={`min-h-11 whitespace-nowrap border-b-2 px-3 text-sm font-medium ${tab === t.key ? "border-brand-500 text-brand-300" : "border-transparent text-slate-600"}`}
           >
             {t.label}
             {summary.data && t.key !== "all" && t.key !== "calendar" && summary.data[t.key] ? ` (${summary.data[t.key]})` : ""}
@@ -195,7 +195,7 @@ export default function ContentStudioPage() {
             <ul className="flex flex-col gap-2">
               {items.data.map((i) => (
                 <li key={i.id}>
-                  <Link href={`/content/${i.id}`} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 hover:border-brand-500 sm:flex-row sm:items-center sm:justify-between">
+                  <Link href={`/content/${i.id}`} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-surface p-4 hover:border-brand-500 sm:flex-row sm:items-center sm:justify-between">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{i.title}</span>
                       <span className="block text-xs text-muted">

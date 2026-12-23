@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   title: { default: "Workflux Marketing HQ", template: "%s · Workflux Marketing HQ" },
   description: "Your coordinated AI marketing department.",
   applicationName: "Marketing HQ",
-  appleWebApp: { capable: true, title: "Marketing HQ", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Marketing HQ", statusBarStyle: "black" },
   icons: {
     icon: [{ url: "/favicon.png", sizes: "32x32" }, { url: "/icons/icon-192.png", sizes: "192x192" }],
     apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#4f46e5" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover", themeColor: "#030d1e" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

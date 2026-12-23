@@ -110,7 +110,7 @@ export function AiWriter({ channel, onUse }: { channel: Channel; onUse: (p: Pick
             </fieldset>
           )}
           {got.bodies.map((b, i) => (
-            <div key={i} className="rounded-lg border border-slate-200 bg-white p-3">
+            <div key={i} className="rounded-lg border border-slate-200 bg-surface p-3">
               <p className="whitespace-pre-wrap break-words text-sm">{b}</p>
               <Button
                 type="button"

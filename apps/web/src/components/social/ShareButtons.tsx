@@ -43,12 +43,12 @@ export function ShareButtons({ text, platform }: { text: string; platform?: unkn
           key={p}
           type="button"
           onClick={() => go(p)}
-          className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-ink hover:border-brand-500 hover:text-brand-700"
+          className="min-h-9 rounded-lg border border-slate-300 bg-surface px-3 text-xs font-semibold text-ink hover:border-brand-500 hover:text-brand-300"
         >
           {shareTarget(p, text).label}
         </button>
       ))}
-      <button type="button" onClick={copy} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-brand-600 hover:bg-brand-50">
+      <button type="button" onClick={copy} className="min-h-9 rounded-lg px-3 text-xs font-semibold text-brand-400 hover:bg-brand-50">
         Copy text
       </button>
       {copied && <span className="text-xs text-green-700" role="status">Copied — paste it in the app.</span>}

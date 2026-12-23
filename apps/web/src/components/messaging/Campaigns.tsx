@@ -53,7 +53,7 @@ export function Campaigns({ canEdit }: { canEdit: boolean }) {
                       type="button"
                       aria-pressed={channel === ch}
                       onClick={() => setChannel(ch)}
-                      className={`min-h-10 rounded-full border px-4 text-sm ${channel === ch ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-white"}`}
+                      className={`min-h-10 rounded-full border px-4 text-sm ${channel === ch ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-surface"}`}
                     >
                       {CHANNEL_LABEL[ch]}
                     </button>
@@ -88,7 +88,7 @@ export function Campaigns({ canEdit }: { canEdit: boolean }) {
             <li key={c.id}>
               <Link
                 href={`/messaging/campaigns/${c.id}`}
-                className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 hover:border-brand-500 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-surface p-4 hover:border-brand-500 sm:flex-row sm:items-center sm:justify-between"
               >
                 <span className="min-w-0">
                   <span className="block truncate font-medium">{c.name}</span>

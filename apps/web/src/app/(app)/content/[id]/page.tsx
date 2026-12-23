@@ -79,7 +79,7 @@ export default function ContentDetailPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/content" className="text-sm text-brand-600 hover:underline">
+        <Link href="/content" className="text-sm text-brand-400 hover:underline">
           ← Content Studio
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-3">

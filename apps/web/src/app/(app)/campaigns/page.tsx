@@ -52,7 +52,7 @@ export default function CampaignsPage() {
             const [label, tone] = CAMPAIGN_STATUS[c.status];
             return (
               <li key={c.id}>
-                <Link href={`/campaigns/${c.id}`} className="flex h-full flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 hover:border-brand-500">
+                <Link href={`/campaigns/${c.id}`} className="flex h-full flex-col gap-2 rounded-xl border border-slate-200 bg-surface p-4 hover:border-brand-500">
                   <div className="flex items-start justify-between gap-2">
                     <span className="font-semibold">{c.name}</span>
                     <Badge tone={tone}>{label}</Badge>

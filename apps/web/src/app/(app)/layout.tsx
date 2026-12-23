@@ -31,7 +31,7 @@ function NavLink({ item, active, onClick }: { item: NavItem; active: boolean; on
       href={item.href}
       onClick={onClick}
       aria-current={active ? "page" : undefined}
-      className={`flex min-h-10 items-center rounded-lg px-3 text-sm font-medium ${active ? "bg-brand-50 text-brand-700" : "text-slate-700 hover:bg-slate-100"}`}
+      className={`flex min-h-10 items-center rounded-lg px-3 text-sm font-medium ${active ? "bg-brand-50 text-brand-300" : "text-slate-700 hover:bg-slate-100"}`}
     >
       {item.label}
     </Link>
@@ -156,10 +156,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[260px_1fr]">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-white focus:p-2">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:rounded focus:bg-surface focus:p-2">
         Skip to content
       </a>
-      <aside className="hidden border-r border-slate-200 bg-white px-3 py-5 lg:block">
+      <aside className="hidden border-r border-slate-200 bg-surface px-3 py-5 lg:block">
         <div className="mb-6 px-3">
           <Logo />
         </div>
@@ -168,8 +168,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {menuOpen && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <button aria-label="Close menu" className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuOpen(false)} />
-          <div className="absolute inset-y-0 left-0 w-72 max-w-[85%] overflow-y-auto bg-white px-3 py-5 shadow-xl">
+          <button aria-label="Close menu" className="absolute inset-0 bg-black/60" onClick={() => setMenuOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85%] overflow-y-auto bg-surface px-3 py-5 shadow-xl">
             <div className="mb-6 px-3">
               <Logo />
             </div>
@@ -179,7 +179,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       )}
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-surface/95 px-4 py-3 backdrop-blur sm:px-6">
           <button
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-slate-300 lg:hidden"
             aria-label="Open menu"
@@ -194,7 +194,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                 <select
                   value={session.current_organization_id}
                   onChange={(e) => switchTo(e.target.value)}
-                  className="min-h-10 max-w-full truncate rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold"
+                  className="min-h-10 max-w-full truncate rounded-lg border border-slate-300 bg-surface px-2 text-sm font-semibold"
                 >
                   {session.organizations.map((o) => (
                     <option key={o.id} value={o.id}>

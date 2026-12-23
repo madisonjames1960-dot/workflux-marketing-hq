@@ -113,7 +113,7 @@ export default function LoginPage() {
         </Button>
         <button
           type="button"
-          className="text-sm text-brand-600 hover:underline"
+          className="text-sm text-brand-400 hover:underline"
           onClick={() => {
             setStep("password");
             setCode("");
@@ -152,7 +152,7 @@ export default function LoginPage() {
         onChange={(e) => setPassword(e.target.value)}
       />
       <div className="-mt-2 text-right">
-        <Link href="/forgot-password" className="text-sm font-medium text-brand-600 hover:underline">
+        <Link href="/forgot-password" className="text-sm font-medium text-brand-400 hover:underline">
           Forgot password?
         </Link>
       </div>
@@ -161,7 +161,7 @@ export default function LoginPage() {
       </Button>
       <p className="text-center text-sm text-muted">
         New to Workflux?{" "}
-        <Link href="/register" className="font-medium text-brand-600 hover:underline">
+        <Link href="/register" className="font-medium text-brand-400 hover:underline">
           Create an account
         </Link>
       </p>

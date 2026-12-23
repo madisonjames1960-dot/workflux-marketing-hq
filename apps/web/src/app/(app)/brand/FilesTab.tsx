@@ -98,7 +98,7 @@ export function FilesTab({
             const isImage = a.content_type.startsWith("image/");
             const isLogo = brand.logo_asset_id === a.id;
             return (
-              <li key={a.id} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <li key={a.id} className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-surface">
                 <div className="flex h-36 items-center justify-center bg-slate-50 p-3">
                   {isImage ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -119,7 +119,7 @@ export function FilesTab({
                     <Badge>{fileSize(a.size_bytes)}</Badge>
                   </div>
                   <div className="mt-auto flex flex-wrap gap-2 pt-1">
-                    <a href={`/api/brand-assets/${a.id}/file`} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-brand-600 hover:bg-brand-50">
+                    <a href={`/api/brand-assets/${a.id}/file`} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-brand-400 hover:bg-brand-50">
                       Open
                     </a>
                     {canEdit && isImage && !isLogo && (

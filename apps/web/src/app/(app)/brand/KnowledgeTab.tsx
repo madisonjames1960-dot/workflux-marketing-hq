@@ -22,7 +22,7 @@ function Snippet({ text }: { text: string }) {
   const parts = text.split(/(«[^»]*»)/g);
   return (
     <p className="text-sm text-slate-700">
-      {parts.map((p, i) => (p.startsWith("«") ? <mark key={i} className="bg-amber-100 font-semibold">{p.slice(1, -1)}</mark> : <span key={i}>{p}</span>))}
+      {parts.map((p, i) => (p.startsWith("«") ? <mark key={i} className="bg-amber-100 font-semibold text-ink">{p.slice(1, -1)}</mark> : <span key={i}>{p}</span>))}
     </p>
   );
 }
@@ -181,7 +181,7 @@ export function KnowledgeTab({ docs, canEdit, onChanged }: { docs: KnowledgeDoc[
           {docs.map((d) => {
             const st = STATUS[d.approval_status];
             return (
-              <li key={d.id} className="rounded-xl border border-slate-200 bg-white p-4">
+              <li key={d.id} className="rounded-xl border border-slate-200 bg-surface p-4">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <p className="truncate font-medium">{d.title}</p>
@@ -196,7 +196,7 @@ export function KnowledgeTab({ docs, canEdit, onChanged }: { docs: KnowledgeDoc[
                     {preview[d.id] !== undefined ? "Hide text" : "Read text"}
                   </Button>
                   {d.source === "upload" && (
-                    <a href={`/api/knowledge/${d.id}/file`} className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-brand-600 hover:bg-brand-50">
+                    <a href={`/api/knowledge/${d.id}/file`} className="inline-flex min-h-10 items-center rounded-lg px-3 text-sm font-medium text-brand-400 hover:bg-brand-50">
                       Download
                     </a>
                   )}

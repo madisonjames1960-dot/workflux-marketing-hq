@@ -1,4 +1,4 @@
-/** Workflux mark: a "W" on a blue-to-purple tile, then the product name. */
+/** Workflux mark: a "W" on a red-to-navy tile, then the product name. */
 export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-2.5">
@@ -11,7 +11,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
       {!compact && (
         <span className="leading-tight">
           <span className="block text-sm font-bold">
-            Work<span className="text-brand-500">flux</span>
+            Work<span className="text-brand-400">flux</span>
           </span>
           <span className="block text-xs text-muted">Marketing HQ</span>
         </span>

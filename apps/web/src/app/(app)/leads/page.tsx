@@ -203,7 +203,7 @@ export default function LeadsPage() {
                   type="button"
                   aria-pressed={stage === s.value}
                   onClick={() => setStage(stage === s.value ? "" : s.value)}
-                  className={`rounded-xl border p-3 text-left ${stage === s.value ? "border-brand-500 bg-brand-50" : "border-slate-200 bg-white"}`}
+                  className={`rounded-xl border p-3 text-left ${stage === s.value ? "border-brand-500 bg-brand-50" : "border-slate-200 bg-surface"}`}
                 >
                   <span className="block text-xl font-semibold">{summary.data!.by_stage[s.value] ?? 0}</span>
                   <span className="block text-xs text-muted">{s.label}</span>
@@ -282,7 +282,7 @@ export default function LeadsPage() {
             <ul className="flex flex-col gap-2">
               {leads.data.map((l) => (
                 <li key={l.id}>
-                  <Link href={`/leads/${l.id}`} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-white p-4 hover:border-brand-500 sm:flex-row sm:items-center sm:justify-between">
+                  <Link href={`/leads/${l.id}`} className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-surface p-4 hover:border-brand-500 sm:flex-row sm:items-center sm:justify-between">
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{l.name}</span>
                       <span className="block truncate text-xs text-muted">

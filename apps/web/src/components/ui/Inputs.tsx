@@ -19,7 +19,7 @@ export function TextArea({
         rows={4}
         {...rest}
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-ink placeholder:text-slate-400 sm:text-sm"
+        className="rounded-lg border border-slate-300 bg-surface px-3 py-2 text-base text-ink placeholder:text-slate-400 sm:text-sm"
       />
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-muted">
@@ -66,11 +66,11 @@ export function ChipPicker({
               className={`min-h-10 rounded-full border px-3 text-sm transition-colors disabled:opacity-40 ${
                 on
                   ? "border-brand-500 bg-brand-500 text-white"
-                  : "border-slate-300 bg-white text-ink hover:border-brand-500"
+                  : "border-slate-300 bg-surface text-ink hover:border-brand-500"
               }`}
             >
               {o.label}
-              {!on && suggested.includes(o.code) && <span className="ml-1 text-xs text-brand-600">★</span>}
+              {!on && suggested.includes(o.code) && <span className="ml-1 text-xs text-brand-400">★</span>}
             </button>
           );
         })}
@@ -140,7 +140,7 @@ export function ListEditor({
             }
           }}
           disabled={value.length >= max}
-          className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base sm:text-sm"
+          className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-surface px-3 text-base sm:text-sm"
         />
         <button
           type="button"

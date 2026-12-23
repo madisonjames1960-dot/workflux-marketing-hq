@@ -88,7 +88,7 @@ export default function EmployeePage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/ai-team" className="text-sm text-brand-600 hover:underline">
+        <Link href="/ai-team" className="text-sm text-brand-400 hover:underline">
           ← AI Employees
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">

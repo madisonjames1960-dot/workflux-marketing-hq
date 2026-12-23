@@ -203,7 +203,7 @@ export function Audiences({ canEdit, overview }: { canEdit: boolean; overview: M
       ) : (
         <ul className="flex flex-col gap-2">
           {list.data.map((a) => (
-            <li key={a.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+            <li key={a.id} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface p-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
                 <p className="truncate font-medium">{a.name}</p>
                 <p className="text-xs text-muted">{describeFilters(a.filters, stageLabel, sourceLabel)}</p>

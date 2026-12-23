@@ -80,7 +80,7 @@ function TextBlock({ text }: { text: string }) {
         <button
           type="button"
           onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true))}
-          className="mt-1 min-h-8 text-xs font-medium text-brand-600 hover:underline"
+          className="mt-1 min-h-8 text-xs font-medium text-brand-400 hover:underline"
         >
           {copied ? "Copied ✓" : "Copy"}
         </button>
@@ -103,7 +103,7 @@ function Delegated({ items }: { items: Delegation[] }) {
         {items.map((d, i) => (
           <li key={i} className="flex flex-col gap-1 rounded-lg border border-slate-200 p-3 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <Link href={`/ai-team/${encodeURIComponent(d.employee)}`} className="font-medium text-brand-700 hover:underline">
+              <Link href={`/ai-team/${encodeURIComponent(d.employee)}`} className="font-medium text-brand-300 hover:underline">
                 {humanKey(d.employee)}
               </Link>
               <span className="text-muted">· {humanKey(d.task)}</span>

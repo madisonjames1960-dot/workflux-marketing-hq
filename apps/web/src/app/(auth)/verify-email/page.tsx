@@ -44,7 +44,7 @@ function VerifyInner() {
       ) : (
         <Alert tone="error">{error}</Alert>
       )}
-      <Link href={session ? "/overview" : "/login"} className="text-sm font-medium text-brand-600 hover:underline">
+      <Link href={session ? "/overview" : "/login"} className="text-sm font-medium text-brand-400 hover:underline">
         {session ? "Go to your dashboard →" : "Sign in →"}
       </Link>
     </div>

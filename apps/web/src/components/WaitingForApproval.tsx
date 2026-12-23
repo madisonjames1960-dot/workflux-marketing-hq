@@ -25,7 +25,7 @@ export function WaitingForApproval() {
 
   return (
     <main className="grid min-h-screen place-items-center bg-slate-50 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface p-6 text-center shadow-sm">
         <div className="mb-5 flex justify-center">
           <Logo />
         </div>

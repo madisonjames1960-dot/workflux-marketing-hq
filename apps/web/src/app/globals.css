@@ -1,24 +1,82 @@
 @import "tailwindcss";
 
-/* Workflux brand: blue and purple. Colours chosen for WCAG AA contrast on white. */
+/*
+ * Workflux brand, dark theme: a near-black navy page, navy cards and red for actions,
+ * matching workflux.site. The slate scale is flipped for the dark page, so the same
+ * class names keep working: slate-50/100 are raised navy panels, slate-200/300 are
+ * borders, and slate-400 to 900 are text from dim to bright. The light tints of the
+ * status colours (50 to 200) are dark tints here, and their 700 to 900 shades are light
+ * text, so alerts and badges stay readable. Text colours meet WCAG AA on the cards.
+ */
 @theme {
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-500: #4f46e5;
-  --color-brand-600: #4338ca;
-  --color-brand-700: #3730a3;
-  --color-accent-500: #7c3aed;
-  --color-ink: #0f172a;
-  --color-muted: #475569;
+  --color-canvas: #030d1e;
+  --color-surface: #0b1726;
+  --color-navy-900: #0d2147;
+
+  --color-slate-50: #0f1b2b;
+  --color-slate-100: #16222f;
+  --color-slate-200: #242f3d;
+  --color-slate-300: #34404f;
+  --color-slate-400: #6f7a88;
+  --color-slate-500: #8b95a3;
+  --color-slate-600: #a3acb8;
+  --color-slate-700: #c4cbd4;
+  --color-slate-800: #dfe3e8;
+  --color-slate-900: #f0eee7;
+
+  --color-brand-50: #2a0f14;
+  --color-brand-100: #4a1a20;
+  --color-brand-300: #fca5a5;
+  --color-brand-400: #f87171;
+  --color-brand-500: #b32228;
+  --color-brand-600: #991b1f;
+  --color-brand-700: #7f1d1d;
+  --color-accent-500: #1e3a8a;
+
+  --color-red-50: #2a1215;
+  --color-red-100: #3f171b;
+  --color-red-200: #6b2228;
+  --color-red-700: #fca5a5;
+  --color-red-800: #fecaca;
+  --color-red-900: #fee2e2;
+
+  --color-green-50: #0d2418;
+  --color-green-100: #12331f;
+  --color-green-200: #1d4d30;
+  --color-green-600: #4ade80;
+  --color-green-700: #86efac;
+  --color-green-800: #bbf7d0;
+
+  --color-emerald-50: #0b2620;
+  --color-emerald-100: #0f3a2e;
+  --color-emerald-200: #155e4a;
+  --color-emerald-700: #6ee7b7;
+  --color-emerald-800: #a7f3d0;
+
+  --color-amber-50: #2b1d07;
+  --color-amber-100: #3d2a0a;
+  --color-amber-200: #5c3f0f;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde68a;
+  --color-amber-900: #fef3c7;
+
+  --color-ink: #f0eee7;
+  --color-muted: #9aa3af;
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 html {
+  color-scheme: dark;
   color: var(--color-ink);
-  background: #f8fafc;
+  background: var(--color-canvas);
+}
+
+::selection {
+  background: var(--color-brand-500);
+  color: #fff;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand-500);
+  outline: 2px solid var(--color-brand-400);
   outline-offset: 2px;
 }

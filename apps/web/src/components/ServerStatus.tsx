@@ -15,7 +15,7 @@ export function ServerStatus({ className = "" }: { className?: string }) {
 
   let dot = "bg-slate-400";
   let text = "Checking the server…";
-  let tone = "border-slate-200 bg-white text-slate-700";
+  let tone = "border-slate-200 bg-surface text-slate-700";
   let pulse = true;
   if (awake) {
     dot = "bg-emerald-500";

@@ -138,7 +138,7 @@ export function DoNotContact({ canAdd, canRemove, onChange }: { canAdd: boolean;
           <p className="text-sm text-muted">{list.data.total} on the list</p>
           <ul className="flex flex-col gap-2">
             {list.data.items.map((item) => (
-              <li key={item.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+              <li key={item.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-surface p-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <p className="break-all text-sm font-medium">{item.value}</p>
                   <p className="text-xs text-muted">

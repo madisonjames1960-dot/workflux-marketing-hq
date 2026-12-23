@@ -5,7 +5,7 @@ import { useState } from "react";
 /** A headline number. */
 export function Stat({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
+    <div className="rounded-xl border border-slate-200 bg-surface p-4">
       <p className="text-xs font-medium text-muted">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums text-ink">{value}</p>
       {note && <p className="mt-1 text-xs text-muted">{note}</p>}
@@ -47,7 +47,7 @@ export function WeeklyColumns({ label, points }: { label: string; points: { week
         <span className="font-medium">
           {label} <span className="font-normal text-muted">· {total.toLocaleString()} in 12 weeks</span>
         </span>
-        <button type="button" onClick={() => setTable(!table)} className="text-xs font-medium text-brand-600 hover:underline">
+        <button type="button" onClick={() => setTable(!table)} className="text-xs font-medium text-brand-400 hover:underline">
           {table ? "Show chart" : "Show as table"}
         </button>
       </figcaption>
@@ -82,12 +82,12 @@ export function WeeklyColumns({ label, points }: { label: string; points: { week
                 tabIndex={0}
                 aria-label={`Week of ${fmt(p.week)}: ${p.value}`}
               >
-                <div className={`w-full rounded-t-[4px] ${hover === i ? "bg-brand-700" : "bg-brand-500"}`} style={{ height: `${(100 * p.value) / max}%`, minHeight: p.value ? 2 : 0 }} />
+                <div className={`w-full rounded-t-[4px] ${hover === i ? "bg-brand-400" : "bg-brand-500"}`} style={{ height: `${(100 * p.value) / max}%`, minHeight: p.value ? 2 : 0 }} />
               </div>
             ))}
           </div>
           {hover !== null && (
-            <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-md bg-ink px-2 py-1 text-xs text-white shadow">
+            <div className="pointer-events-none absolute -top-2 left-1/2 -translate-x-1/2 rounded-md border border-slate-300 bg-black px-2 py-1 text-xs text-white shadow">
               Week of {fmt(points[hover].week)}: <strong>{points[hover].value}</strong>
             </div>
           )}

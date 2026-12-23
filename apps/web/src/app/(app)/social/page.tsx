@@ -69,7 +69,7 @@ export default function SocialPage() {
                 <span className="text-muted">{fmtDateTime(a.created_at)}</span>
                 <span>{a.account_id ? names[a.account_id] ?? "connection" : "removed connection"}</span>
                 {a.error && <span className="text-red-700">— {a.error}</span>}
-                <Link href={`/content/${a.content_item_id}`} className="text-brand-600 hover:underline">
+                <Link href={`/content/${a.content_item_id}`} className="text-brand-400 hover:underline">
                   open
                 </Link>
               </li>

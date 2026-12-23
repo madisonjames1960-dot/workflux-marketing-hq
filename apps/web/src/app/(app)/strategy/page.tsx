@@ -53,7 +53,7 @@ export default function StrategyPage() {
       ) : (
         <ul className="flex flex-col gap-4">
           {plans.data.map((p) => (
-            <li key={p.id} className="rounded-xl border border-slate-200 bg-white p-4">
+            <li key={p.id} className="rounded-xl border border-slate-200 bg-surface p-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div>
                   <p className="font-semibold">{p.title}</p>

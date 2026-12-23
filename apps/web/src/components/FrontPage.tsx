@@ -13,7 +13,7 @@ import { homeFor, useSession, wasSignedIn } from "@/lib/session";
 const primaryLink =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-brand-500 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-600";
 const secondaryLink =
-  "inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-slate-50";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-surface px-5 py-2 text-sm font-semibold text-ink transition-colors hover:bg-slate-50";
 
 const TEAM: { name: string; role: string }[] = [
   { name: "Ade", role: "Marketing Director" },
@@ -125,12 +125,12 @@ export function FrontPage() {
   if (signedIn) return <ToApp />;
 
   return (
-    <div className="min-h-screen bg-white [.wmhq-in_&]:hidden">
-      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+    <div className="min-h-screen bg-canvas [.wmhq-in_&]:hidden">
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Logo />
           <nav className="flex items-center gap-2">
-            <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50">
+            <Link href="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-brand-400 hover:bg-brand-50">
               Sign in
             </Link>
             <Link href="/register" className={primaryLink.replace("inline-flex", "hidden sm:inline-flex")}>
@@ -141,14 +141,14 @@ export function FrontPage() {
       </header>
 
       <main>
-        <section className="bg-gradient-to-b from-brand-50 to-white">
+        <section className="bg-gradient-to-b from-navy-900 to-canvas">
           <div className="mx-auto max-w-6xl px-4 pb-14 pt-12 sm:px-6 sm:pt-20">
             <div className="max-w-3xl">
-              <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-xs font-semibold text-brand-700 shadow-sm ring-1 ring-brand-100">
+              <span className="inline-flex items-center rounded-full bg-surface px-3 py-1 text-xs font-semibold text-brand-300 shadow-sm ring-1 ring-brand-100">
                 Your AI marketing department
               </span>
               <h1 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
-                A full marketing team for your business, with <span className="text-brand-500">you in charge</span>.
+                A full marketing team for your business, with <span className="text-brand-400">you in charge</span>.
               </h1>
               <p className="mt-5 text-base leading-relaxed text-muted sm:text-lg">
                 Marketing HQ gives you twelve AI employees: a Marketing Director and eleven specialists who plan, write, design
@@ -167,7 +167,7 @@ export function FrontPage() {
                 <Link href="/register" className={secondaryLink}>
                   Request access
                 </Link>
-                <a href="#features" className="inline-flex min-h-11 items-center justify-center px-2 text-sm font-semibold text-brand-600 hover:underline">
+                <a href="#features" className="inline-flex min-h-11 items-center justify-center px-2 text-sm font-semibold text-brand-400 hover:underline">
                   See what it does
                 </a>
               </div>
@@ -182,7 +182,7 @@ export function FrontPage() {
           <p className="mt-2 max-w-2xl text-muted">Each employee has one job and works with the others through Ade, your Marketing Director.</p>
           <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {TEAM.map((m) => (
-              <li key={m.name} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3">
+              <li key={m.name} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-surface p-3">
                 <span
                   aria-hidden
                   className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-brand-500 to-accent-500 text-sm font-bold text-white"
@@ -206,8 +206,8 @@ export function FrontPage() {
             <p className="mt-2 max-w-2xl text-muted">Everything your marketing needs, in one place.</p>
             <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {FEATURES.map((f) => (
-                <div key={f.title} className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-600">
+                <div key={f.title} className="rounded-2xl border border-slate-200 bg-surface p-5">
+                  <span className="grid h-10 w-10 place-items-center rounded-lg bg-brand-50 text-brand-400">
                     <Icon path={f.icon} />
                   </span>
                   <h3 className="mt-4 font-semibold">{f.title}</h3>
@@ -240,7 +240,7 @@ export function FrontPage() {
             </h2>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2">
               {SAFETY.map((line) => (
-                <li key={line} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm">
+                <li key={line} className="flex items-start gap-3 rounded-xl border border-slate-200 bg-surface p-4 text-sm">
                   <span aria-hidden className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-emerald-100 text-emerald-700">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} className="h-3 w-3">
                       <path d="M5 13l4 4L19 7" strokeLinecap="round" strokeLinejoin="round" />

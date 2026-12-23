@@ -140,7 +140,7 @@ export default function TeamChatPage() {
 
 function EmptyState({ canChat, onStart }: { canChat: boolean; onStart: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-slate-300 bg-surface px-6 py-12 text-center">
       <p className="text-base font-semibold">Your AI team is ready</p>
       <p className="max-w-md text-sm text-muted">
         Try: “Plan a Christmas promo and write 3 Instagram posts”, or “@Amaka write a blog post about our new menu”.
@@ -176,7 +176,7 @@ function ThreadList({ threads, current, canManage, everyone, onEveryone, onPick 
                 type="button"
                 onClick={() => onPick(t.id)}
                 aria-current={t.id === current ? "true" : undefined}
-                className={`w-full rounded-lg px-3 py-2 text-left text-sm ${t.id === current ? "bg-brand-50 text-brand-700" : "hover:bg-slate-100"}`}
+                className={`w-full rounded-lg px-3 py-2 text-left text-sm ${t.id === current ? "bg-brand-50 text-brand-300" : "hover:bg-slate-100"}`}
               >
                 <span className="block truncate font-medium">{t.title}</span>
                 <span className="block text-xs text-muted">
@@ -298,7 +298,7 @@ function Conversation({ threadId, employees, view, setView, onChanged }: {
   const speaker = employees.find((e) => e.code === (mention ?? "director"));
 
   return (
-    <div className="flex min-h-[60vh] flex-col rounded-xl border border-slate-200 bg-white shadow-sm">
+    <div className="flex min-h-[60vh] flex-col rounded-xl border border-slate-200 bg-surface shadow-sm">
       <ol className="flex flex-1 flex-col gap-4 overflow-y-auto p-4" aria-live="polite">
         {view.messages.length === 0 && (
           <li className="py-8 text-center text-sm text-muted">Say what you need. Your AI team will reply here.</li>
@@ -324,7 +324,7 @@ function Conversation({ threadId, employees, view, setView, onChanged }: {
       {view.can_write ? (
         <div className="relative border-t border-slate-100 p-3">
           {picker && matches.length > 0 && (
-            <ul role="listbox" aria-label="AI employees" className="absolute bottom-full left-3 right-3 mb-2 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-white p-1 shadow-lg">
+            <ul role="listbox" aria-label="AI employees" className="absolute bottom-full left-3 right-3 mb-2 max-h-64 overflow-y-auto rounded-lg border border-slate-200 bg-surface p-1 shadow-lg">
               {matches.map((e) => (
                 <li key={e.code}>
                   <button
@@ -472,7 +472,7 @@ function TaskCard({ m, canAct, onAct }: { m: ChatMessage; canAct: boolean; onAct
             </button>
           )}
           {job?.status === "succeeded" && (
-            <button type="button" className="text-xs font-semibold text-brand-600" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
+            <button type="button" className="text-xs font-semibold text-brand-400" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
               {open ? "Hide" : "Show"}
             </button>
           )}
@@ -485,7 +485,7 @@ function TaskCard({ m, canAct, onAct }: { m: ChatMessage; canAct: boolean; onAct
           <ShareFromOutput output={job.output} />
           <SaveButtons job={{ ...(job as AIJob), attempts: 0, kind: "employee_task", parent_job_id: null, input: null }} />
           <p className="mt-2 text-xs">
-            <Link href="/tasks" className="text-brand-600 underline">
+            <Link href="/tasks" className="text-brand-400 underline">
               Open in Tasks
             </Link>
           </p>
@@ -520,7 +520,7 @@ function SettingsPanel({ settings, onSaved }: { settings: ChatSettings; onSaved:
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-surface p-4 shadow-sm">
       <h2 className="text-base font-semibold">Team Chat settings</h2>
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-1" checked={members} onChange={(e) => setMembers(e.target.checked)} />

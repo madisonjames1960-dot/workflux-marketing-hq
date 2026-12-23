@@ -147,7 +147,7 @@ export default function OnboardingPage() {
                 onClick={() => setStep(i)}
                 aria-current={i === step ? "step" : undefined}
                 className={`min-h-9 rounded-full px-3 text-xs font-medium ${
-                  i === step ? "bg-brand-500 text-white" : i < step ? "bg-brand-50 text-brand-700" : "bg-slate-100 text-slate-600"
+                  i === step ? "bg-brand-500 text-white" : i < step ? "bg-brand-50 text-brand-300" : "bg-slate-100 text-slate-600"
                 }`}
               >
                 {i + 1}. {label}

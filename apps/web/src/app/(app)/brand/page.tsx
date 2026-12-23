@@ -127,7 +127,7 @@ export default function BrandCentrePage() {
             aria-selected={tab === t.key}
             aria-controls={`panel-${t.key}`}
             onClick={() => setTab(t.key)}
-            className={`min-h-11 whitespace-nowrap border-b-2 px-3 text-sm font-medium ${tab === t.key ? "border-brand-500 text-brand-700" : "border-transparent text-slate-600 hover:text-ink"}`}
+            className={`min-h-11 whitespace-nowrap border-b-2 px-3 text-sm font-medium ${tab === t.key ? "border-brand-500 text-brand-300" : "border-transparent text-slate-600 hover:text-ink"}`}
           >
             {t.label}
             {t.key === "files" && ` (${assets.data!.length})`}

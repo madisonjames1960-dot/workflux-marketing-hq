@@ -207,7 +207,7 @@ export function LeadFinder({ onSaved }: { onSaved: () => void }) {
                         <span className="block text-sm text-muted">{[p.title, p.company].filter(Boolean).join(" · ") || "No job details"}</span>
                         {p.location && <span className="block text-xs text-muted">{p.location}</span>}
                         {link && (
-                          <a href={link} target="_blank" rel="noopener noreferrer" className="text-xs text-brand-600 underline">
+                          <a href={link} target="_blank" rel="noopener noreferrer" className="text-xs text-brand-400 underline">
                             LinkedIn profile
                           </a>
                         )}

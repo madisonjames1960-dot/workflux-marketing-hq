@@ -149,7 +149,7 @@ function AccountForm({ role, start, onDone, onCancel }: { role: Role; start: Sen
               type="button"
               aria-pressed={f.provider === p}
               onClick={() => setF({ ...f, provider: p })}
-              className={`min-h-10 rounded-full border px-4 text-sm ${f.provider === p ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-white"}`}
+              className={`min-h-10 rounded-full border px-4 text-sm ${f.provider === p ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-surface"}`}
             >
               {PROVIDER_LABEL[p]}
             </button>
@@ -226,7 +226,7 @@ function AccountForm({ role, start, onDone, onCancel }: { role: Role; start: Sen
               placeholder={keepSecret ? "Saved (leave empty to keep)" : "e.g. Bearer abc123"}
             />
           </div>
-          <button type="button" className="self-start text-sm font-medium text-brand-600 underline" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
+          <button type="button" className="self-start text-sm font-medium text-brand-400 underline" onClick={() => setAdvanced(!advanced)} aria-expanded={advanced}>
             {advanced ? "Hide field names" : "Change field names (if your service uses other names)"}
           </button>
           {advanced && (
@@ -352,7 +352,7 @@ function SmsAccountForm({ role, start, onDone, onCancel }: { role: Role; start: 
               type="button"
               aria-pressed={f.provider === p}
               onClick={() => setF({ ...f, provider: p })}
-              className={`min-h-10 rounded-full border px-4 text-sm ${f.provider === p ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-white"}`}
+              className={`min-h-10 rounded-full border px-4 text-sm ${f.provider === p ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-surface"}`}
             >
               {p === "twilio" ? "Twilio" : "Other SMS company (HTTP API)"}
             </button>
@@ -632,7 +632,7 @@ function ReplyLink({ url, twilio }: { url: string; twilio: boolean }) {
         Anyone who replies STOP is then added to your do-not-contact list automatically.
       </p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-        <input readOnly value={url} aria-label="Link for incoming SMS" className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-xs" onFocus={(e) => e.target.select()} />
+        <input readOnly value={url} aria-label="Link for incoming SMS" className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-surface px-3 text-xs" onFocus={(e) => e.target.select()} />
         <Button
           type="button"
           variant="secondary"

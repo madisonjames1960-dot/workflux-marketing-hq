@@ -50,7 +50,7 @@ function ExpiryTile({ label, iso, typed }: { label: string; iso: string | null |
   const d = days(iso);
   const tone = d === null ? "text-muted" : d <= 30 ? "text-red-700" : d <= 60 ? "text-amber-800" : "text-green-800";
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3">
+    <div className="rounded-xl border border-slate-200 bg-surface p-3">
       <p className="text-xs text-muted">{label}</p>
       {iso ? (
         <>
@@ -127,7 +127,7 @@ function DomainResult({ r, canManage, onChange }: { r: Result; canManage: boolea
                 <h3 className="mb-2 text-sm font-semibold">{g}</h3>
                 <ul className="flex flex-col gap-2">
                   {rows.map((i) => (
-                    <li key={i.key} className={`rounded-lg border p-3 text-sm ${i.status === "bad" ? "border-red-200 bg-red-50" : "border-slate-200 bg-white"}`}>
+                    <li key={i.key} className={`rounded-lg border p-3 text-sm ${i.status === "bad" ? "border-red-200 bg-red-50" : "border-slate-200 bg-surface"}`}>
                       <p className="flex items-start gap-2 font-medium">
                         <span aria-hidden>{ICON[i.status]}</span>
                         <span>

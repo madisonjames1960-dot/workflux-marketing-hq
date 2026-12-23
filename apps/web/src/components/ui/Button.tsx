@@ -4,9 +4,9 @@ type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const styles: Record<Variant, string> = {
   primary: "bg-brand-500 text-white hover:bg-brand-600 disabled:bg-brand-500/60",
-  secondary: "bg-white text-ink border border-slate-300 hover:bg-slate-50 disabled:opacity-60",
-  danger: "bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/60",
-  ghost: "text-brand-600 hover:bg-brand-50 disabled:opacity-60",
+  secondary: "bg-surface text-ink border border-slate-300 hover:bg-slate-50 disabled:opacity-60",
+  danger: "bg-red-600 text-white hover:bg-red-500 disabled:bg-red-600/60",
+  ghost: "text-brand-400 hover:bg-brand-50 disabled:opacity-60",
 };
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & {

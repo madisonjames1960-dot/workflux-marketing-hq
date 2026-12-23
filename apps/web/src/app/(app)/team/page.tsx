@@ -151,7 +151,7 @@ export default function TeamPage() {
                       onChange={(e) =>
                         act(() => api(`/api/members/${m.id}`, { method: "PATCH", body: { role: e.target.value } }), "Role updated")
                       }
-                      className="min-h-10 rounded-lg border border-slate-300 bg-white px-2 text-sm capitalize"
+                      className="min-h-10 rounded-lg border border-slate-300 bg-surface px-2 text-sm capitalize"
                     >
                       {roleOptions.map((r) => (
                         <option key={r.value} value={r.value}>

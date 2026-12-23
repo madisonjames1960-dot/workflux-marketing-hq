@@ -52,7 +52,7 @@ function InviteInner() {
       <div className="flex flex-col gap-4">
         <h1 className="text-xl font-semibold">Invitation</h1>
         <Alert tone="error">{error}</Alert>
-        <Link href="/login" className="text-sm font-medium text-brand-600 hover:underline">
+        <Link href="/login" className="text-sm font-medium text-brand-400 hover:underline">
           Go to sign in
         </Link>
       </div>
@@ -104,7 +104,7 @@ function InviteInner() {
           </Button>
           <p className="text-center text-sm text-muted">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-brand-600 hover:underline">
+            <Link href="/login" className="font-medium text-brand-400 hover:underline">
               Sign in
             </Link>
             , then open this link again.

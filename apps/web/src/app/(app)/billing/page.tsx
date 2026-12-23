@@ -32,7 +32,7 @@ function Toggle<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-slate-300 bg-white p-1">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-lg border border-slate-300 bg-surface p-1">
       {options.map((o) => (
         <button
           key={o.value}

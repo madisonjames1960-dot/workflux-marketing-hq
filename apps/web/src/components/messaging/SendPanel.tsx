@@ -87,7 +87,7 @@ export function SendCard({ campaign, reach, onDone }: { campaign: Campaign; reac
 
 function Stat({ label, value, hint }: { label: string; value: number | string; hint?: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3">
+    <div className="rounded-xl border border-slate-200 bg-surface p-3">
       <p className="text-xl font-semibold">{value}</p>
       <p className="text-xs text-muted">{label}</p>
       {hint && <p className="mt-0.5 text-[11px] text-muted">{hint}</p>}

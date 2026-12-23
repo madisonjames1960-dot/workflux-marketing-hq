@@ -63,7 +63,7 @@ function ThreatCard({ t, canManage, canRun, onChanged }: { t: Threat; canManage:
   ];
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white">
+    <li className="rounded-xl border border-slate-200 bg-surface">
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex w-full flex-col gap-2 p-4 text-left sm:flex-row sm:items-center sm:justify-between">
         <span className="min-w-0">
           <span className="block break-all font-mono text-sm font-semibold">{defang(t.target)}</span>
@@ -132,7 +132,7 @@ function ThreatCard({ t, canManage, canRun, onChanged }: { t: Threat; canManage:
               </div>
               <p className="text-xs text-muted">
                 Also report phishing to Google:{" "}
-                <a href="https://safebrowsing.google.com/safebrowsing/report_phish/" target="_blank" rel="noopener noreferrer" className="text-brand-600 underline">
+                <a href="https://safebrowsing.google.com/safebrowsing/report_phish/" target="_blank" rel="noopener noreferrer" className="text-brand-400 underline">
                   Google Safe Browsing report form
                 </a>
               </p>

@@ -109,7 +109,7 @@ function Preview({ check, channel }: { check: CampaignCheck | null; channel: Cha
               </p>
             </div>
             {/* Shown in a locked frame: no scripts can run in it. */}
-            <iframe title={`Email as ${s.name} will see it`} sandbox="" srcDoc={s.html} className="h-80 w-full bg-white" />
+            <iframe title={`Email as ${s.name} will see it`} sandbox="" srcDoc={s.html} className="h-80 w-full bg-surface" />
           </div>
         ))}
     </div>
@@ -188,7 +188,7 @@ export default function CampaignPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/messaging" className="text-sm text-brand-600 hover:underline">
+        <Link href="/messaging" className="text-sm text-brand-400 hover:underline">
           ← Email &amp; SMS
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ export default function CampaignPage() {
                     type="button"
                     aria-pressed={d.channel === ch}
                     onClick={() => setD({ ...d, channel: ch })}
-                    className={`min-h-10 rounded-full border px-4 text-sm ${d.channel === ch ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-white"}`}
+                    className={`min-h-10 rounded-full border px-4 text-sm ${d.channel === ch ? "border-brand-500 bg-brand-500 text-white" : "border-slate-300 bg-surface"}`}
                   >
                     {CHANNEL_LABEL[ch]}
                   </button>
@@ -247,7 +247,7 @@ export default function CampaignPage() {
                   ...(audiences.data ?? []).map((a) => ({ value: a.id, label: `${a.name} (${a.reach?.[d.channel].eligible ?? 0} can get ${d.channel === "sms" ? "SMS" : "email"})` })),
                 ]}
               />
-              <Link href="/messaging" className="text-xs text-brand-600 underline">
+              <Link href="/messaging" className="text-xs text-brand-400 underline">
                 Make a new audience
               </Link>
             </div>
@@ -266,7 +266,7 @@ export default function CampaignPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs text-muted">Insert:</span>
                 {MERGE_FIELDS.map((f) => (
-                  <button key={f.tag} type="button" onClick={() => insert(f.tag)} className="min-h-9 rounded-full border border-slate-300 bg-white px-3 text-xs hover:border-brand-500">
+                  <button key={f.tag} type="button" onClick={() => insert(f.tag)} className="min-h-9 rounded-full border border-slate-300 bg-surface px-3 text-xs hover:border-brand-500">
                     {f.label}
                   </button>
                 ))}

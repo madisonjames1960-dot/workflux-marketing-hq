@@ -63,7 +63,7 @@ export function WorkspaceSwitcher({ canManage, onSwitched }: { canManage: boolea
         <select
           value={adding ? "__new" : current}
           onChange={(e) => select(e.target.value)}
-          className="min-h-10 min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-2 text-sm font-semibold"
+          className="min-h-10 min-w-0 max-w-full rounded-lg border border-slate-300 bg-surface px-2 text-sm font-semibold"
         >
           {list.map((w) => (
             <option key={w.id} value={w.id}>

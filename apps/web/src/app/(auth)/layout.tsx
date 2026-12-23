@@ -10,7 +10,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <Logo />
       </Link>
       <ServerStatus className="mb-5" />
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">{children}</div>
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-surface p-6 shadow-sm sm:p-8">{children}</div>
       <p className="mt-6 text-center text-xs text-muted">© Workflux · Smarter Operations. Greater Growth.</p>
     </main>
   );

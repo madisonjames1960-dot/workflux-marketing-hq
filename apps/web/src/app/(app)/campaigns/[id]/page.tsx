@@ -28,7 +28,7 @@ export default function CampaignPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link href="/campaigns" className="text-sm text-brand-600 hover:underline">
+        <Link href="/campaigns" className="text-sm text-brand-400 hover:underline">
           ← Campaigns
         </Link>
         <h1 className="mt-2 text-2xl font-semibold">{c.name}</h1>
